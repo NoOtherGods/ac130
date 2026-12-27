@@ -1,0 +1,1 @@
+{ "name": "Nightjar", "short_name": "Nightjar", "display": "fullscreen", "orientation": "landscape", "background_color": "#0b0d0c", "theme_color": "#0b0d0c", "start_url": "./index.html", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }

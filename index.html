@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nightjar">
+<meta name="theme-color" content="#0b0d0c">
+<meta name="format-detection" content="telephone=no">
+<title>Nightjar</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" href="./icon.png">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hud">
+  <svg id="ret" viewBox="-120 -90 240 180"><g id="reticle"></g><g id="hitmark"><path d="M-13-13L-7-7M13-13L7-7M-13 13L-7 7M13 13L7 7"/></g></svg>
+  <div id="tof"></div>
+  <div id="tl"><pre id="tele"></pre></div>
+  <div id="tr"><button class="btn sm" id="rebuild">REBUILD</button><button class="btn sm" id="fps">FPS</button></div>
+  <svg id="compassw" viewBox="-20 -20 40 40"><g id="compass"><circle r="15"/><path d="M0-15V-8M0 15V11M15 0H11M-15 0H-11"/><text y="-2" dy="0">N</text></g></svg>
+  <pre id="fpsv"></pre>
+  <div id="guns"></div>
+  <button class="btn" id="view"><small>VIEW</small><b id="vname">TV</b></button>
+  <button class="btn" id="zoom"><small>ZOOM</small><b id="zname">1x</b></button>
+  <button id="fire">FIRE</button>
+</div>
+<div id="menu">
+  <h1>NIGHTJAR</h1>
+  <p id="sub">Firing range. Left thumb drags to aim, right thumb fires.</p>
+  <button id="start" disabled>LOADING</button>
+  <p id="err"></p>
+  <small id="ver"></small>
+</div>
+<div id="rotate"><svg viewBox="0 0 60 60"><rect x="6" y="19" width="48" height="24" rx="4"/><path d="M22 10a22 22 0 0 1 20 0M42 10l-1-5M42 10l-5 2"/></svg><p>Turn your iPhone sideways</p></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
