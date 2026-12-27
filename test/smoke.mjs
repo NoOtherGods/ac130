@@ -21,7 +21,7 @@ const occ = await ev(() => { const b = G.structures.list[2], p = G.plane, res = 
 
 // danger close and friendly fire
 await ev(() => { G.radio.reset(); G.radio.log = []; G.plane.aim.set(9, 0, 9); G.weapons.state.g40 = { ammo: 5, cool: 0, reload: 0 }; G.weapons.fire('g40'); }); await run(2, false); ok('danger close warning', await ev(() => G.radio.log.some((l) => /danger close|Careful/.test(l))));
-await ev(() => { const s = G.soldiers.list.find((s) => s.side === 1); G.combat.detonate(s.x, s.y + 0.5, s.z, 'g40', { kind: 'building' }); }); await run(1.5, false); const ff = await ev(() => [G.mission.stats.ff, G.mission.men, G.radio.log.some((l) => /Check fire|Cease fire/.test(l))]); ok('friendly fire kills and is called out', ff[0] > 0 && ff[1] < 6 && ff[2], JSON.stringify(ff));
+await ev(() => { const s = G.soldiers.list.find((s) => s.side === 1); G.combat.detonate(s.x, s.y + 0.5, s.z, 'g25', { kind: 'building' }); }); await run(1.5, false); const ff = await ev(() => [G.mission.stats.ff, G.mission.men, G.radio.log.some((l) => /Check fire|Cease fire/.test(l))]); ok('friendly fire kills and is called out', ff[0] > 0 && ff[1] < 6 && ff[2], JSON.stringify(ff));
 
 // pause
 await page.tap('#pause'); ok('pause sheet', (await sheet()) === 'PAUSED'); await snap('pause'); await page.tap('#sbtn button:nth-child(1)'); ok('resumes', await ev(() => !G.frozen));

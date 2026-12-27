@@ -53,7 +53,7 @@ export class Mission {
 
   // Small-arms fire on the house. The weaker the walls, the more rounds find someone.
   incoming(src, power) {
-    if (!this.live) return; power *= this.mode === 'story' ? 1 : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
+    if (!this.live) return; power *= this.mode === 'story' ? 0.72 : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
     if (Math.random() < 0.4) { const H = G.house, a = Math.atan2(src.x - H.x, src.z - H.z), r = 6; G.fx.emit(H.x + Math.sin(a) * r, rand(1, 6), H.z + Math.cos(a) * r, Math.sin(a) * 2, 1, Math.cos(a) * 2, { life: 0.9, size: 0.3, grow: 1.4, r: 0.5, g: 0.45, b: 0.37, a: 0.5, drag: 2, heat: 0.3 }); }
   }
   wound(d) { const f = this.G.soldiers.list.filter((s) => s.side === SIDE.FRIEND); if (!f.length) return; const s = pick(f); s.hp -= d; if (s.hp <= 0) this.G.soldiers.kill(s, rsym(1.5), 0.5, rsym(1.5), 'enemy'); }
