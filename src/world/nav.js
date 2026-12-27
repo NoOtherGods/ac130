@@ -1,0 +1,32 @@
+import { CFG } from '../config.js';
+
+const C = 2, N = CFG.mapSize / C, HALF = CFG.mapSize / 2; // two-metre cells
+
+// A flow field: every cell knows which way leads to the house. Hundreds of men can share one.
+export class Nav {
+  constructor(G, goal) { this.G = G; this.goal = goal; this.block = new Uint8Array(N * N); this.cost = new Float32Array(N * N); this.dirty = true; this.wait = 0; }
+  idx(x, z) { const i = Math.floor((x + HALF) / C), j = Math.floor((z + HALF) / C); return i < 0 || j < 0 || i >= N || j >= N ? -1 : i + j * N; }
+  blocked(x, z) { const i = this.idx(x, z); return i < 0 || this.block[i] > 0; }
+  update(dt) { if (this.dirty && (this.wait -= dt) <= 0) { this.rebuild(); this.dirty = false; this.wait = 1.2; } }
+  rebuild() {
+    const B = this.block, K = this.cost; B.fill(0);
+    for (const b of this.G.structures.list) {
+      if (!b.count) continue; const x0 = Math.floor((b.x - b.R + HALF) / C), x1 = Math.ceil((b.x + b.R + HALF) / C), z0 = Math.floor((b.z - b.R + HALF) / C), z1 = Math.ceil((b.z + b.R + HALF) / C);
+      for (let j = Math.max(0, z0); j <= Math.min(N - 1, z1); j++) for (let i = Math.max(0, x0); i <= Math.min(N - 1, x1); i++) {
+        const x = i * C - HALF, z = j * C - HALF; let n = 0; for (let a = 0.25; a < 2; a += 0.5) for (let c = 0.25; c < 2; c += 0.5) if (b.solid(x + a, b.y + 0.75, z + c)) n++;
+        if (n > 1) B[i + j * N] = 1;
+      }
+    }
+    // Dijkstra with a bucket queue
+    K.fill(1e9); const Q = []; const push = (i, c) => { K[i] = c; const q = Math.round(c * 2); (Q[q] ||= []).push(i); };
+    const g = this.goal, r = Math.ceil((g.R + 2) / C); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const id = this.idx(g.x + i * C, g.z + j * C); if (id >= 0 && !B[id]) push(id, 0); }
+    for (let q = 0; q < Q.length; q++) { const l = Q[q]; if (!l) continue; for (let n = 0; n < l.length; n++) { const i = l[n]; if (Math.round(K[i] * 2) !== q) continue; const x = i % N, z = (i / N) | 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const X = x + dx, Z = z + dz; if (X < 0 || Z < 0 || X >= N || Z >= N) continue; const k = X + Z * N; if (B[k] || (dx && dz && (B[x + Z * N] || B[X + z * N]))) continue; const c = K[i] + (dx && dz ? 1.414 : 1); if (c < K[k] - 0.01) push(k, c); } } }
+  }
+  // Unit direction towards the goal, written into out.
+  dir(x, z, out) {
+    const i = this.idx(x, z); let bx = -x, bz = -z; if (i >= 0) { const cx = i % N, cz = (i / N) | 0; let best = this.block[i] ? 1e9 : this.cost[i]; const o = best; let f = false;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Z = cz + dz; if (X < 0 || Z < 0 || X >= N || Z >= N) continue; const c = this.cost[X + Z * N]; if (c < best) { best = c; bx = (X + 0.5) * C - HALF - x; bz = (Z + 0.5) * C - HALF - z; f = true; } } if (!f && o > 1e8) { bx = this.goal.x - x; bz = this.goal.z - z; } }
+    const l = Math.hypot(bx, bz) || 1; out.x = bx / l; out.z = bz / l; return out;
+  }
+}

@@ -6,7 +6,7 @@ import { join, extname, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 const NAME = 'nightjar-gunship', root = new URL('../docs/', import.meta.url).pathname;
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream' };
 const files = (await readdir(root, { recursive: true, withFileTypes: true })).filter((d) => d.isFile() && types[extname(d.name)]).map((d) => relative(root, join(d.parentPath, d.name)));
 const imports = files.map((f, i) => `import f${i} from './f${i}.bin';`).join('\n');
 const table = files.map((f, i) => `  ${JSON.stringify('/' + f)}: [f${i}, ${JSON.stringify(types[extname(f)])}],`).join('\n');

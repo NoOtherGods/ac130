@@ -32,7 +32,7 @@ void main(){
   else {
     vec2 q = vec2(mod(vMisc.w, 2.0), floor(vMisc.w * 0.5)); vec2 t = texture2D(tPuff, (vP * 0.49 + 0.5 + q) * 0.5).rg; a = t.r;
     vec2 p = mat2(vR.x, vR.y, -vR.y, vR.x) * vP; vec3 n = normalize(vec3(p * 1.1 + (t.g - 0.5) * 0.9, 0.75));
-    float sh = clamp(dot(n, uSun) * 0.6 + 0.5, 0.0, 1.0); c *= mix(uAmb + sh * 0.72, vec3(0.55 + t.g * 0.95), add);
+    float sh = clamp(dot(n, uSun) * 0.6 + 0.5, 0.0, 1.0); c *= mix(uAmb + sh * 0.58, vec3(0.55 + t.g * 0.95), add);
   }
   a *= vCol.a; if (a < 0.004) discard;
   if (uMode > 0.5 && uMode < 1.5) { c = vec3(vMisc.z * (0.7 + 0.5 * a)); a *= mix(0.5, 1.0, clamp(add + vMisc.z - 0.35, 0.0, 1.0)); }
@@ -81,7 +81,7 @@ export class FX {
       for (let i = 0; i < n(3); i++) this.emit(x, y + 0.2, z, rsym(8), rand(4, 11), rsym(8), { life: 0.35, size: 0.07, r: 4, g: 2.2, b: 0.9, add: 1, heat: 1.4, up: -15, drag: 0.6, stretch: 0.05, glow: 1 });
       return;
     }
-    const big = kind === 'g105', K = big ? 1 : kind === 'g40' ? 0.46 : 0.62;
+    const big = kind === 'g105', K = big ? 1 : kind === 'g40' ? 0.46 : 0.34;
     light(3 * K + 2, big ? 3600 : 1300, big ? 0.55 : 0.3); if (big) this.G.view.flash = 1;
     this.emit(x, y + 1.5 * K, z, 0, 0, 0, { life: big ? 0.16 : 0.1, size: 11 * K, grow: 17 * K, r: 8, g: 5.6, b: 3, add: 1, heat: 2.6, glow: 1 });
     this.ring(x, y + 0.35, z, 2 * K, 34 * K, big ? 0.42 : 0.28, 1.3, 0.16, 0.55); if (big) this.ring(x, y + 0.3, z, 3, 26, 0.9, 0.5, 0.4, 0.3);
@@ -125,7 +125,7 @@ export class FX {
     if (this.imm) { for (const k in A) A[k].array.copyWithin(n * 4, MAX * 4, (MAX + this.imm) * 4); n += this.imm; this.imm = 0; }
     this.geo.instanceCount = n; for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * 4); A[k].needsUpdate = true; }
     this.rings.forEach((r, i) => { r.t += dt; const t = Math.min(1, r.t / r.max), e = 1 - (1 - t) ** 2; this.rp.array.set([r.x || 0, r.y || 0, r.z || 0, t >= 1 ? 0 : lerp(r.r0, r.r1, e)], i * 4); this.rc.array.set([r.bright || 0, r.width || 0.1, 0, (r.alpha || 0) * (1 - t)], i * 4); }); this.rp.needsUpdate = this.rc.needsUpdate = true;
-    const v = this.G.view; this.uSun.value.copy(v.sunDir).transformDirection(v.camera.matrixWorldInverse); const nv = v.mode === 2; this.uAmb.value.setScalar(nv ? 0.05 : 0.3);
+    const v = this.G.view; this.uSun.value.copy(v.sunDir).transformDirection(v.camera.matrixWorldInverse); const nv = v.mode === 2; this.uAmb.value.setScalar(nv ? 0.05 : 0.25);
   }
   reset() { for (const p of this.P) p.life = 0; this.emitters.length = 0; }
 }

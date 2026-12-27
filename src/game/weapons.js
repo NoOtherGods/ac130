@@ -8,7 +8,7 @@ export class Weapons {
   constructor(G) {
     this.G = G; this.ids = ['g25', 'g40', 'g105']; this.cur = 'g40'; this.shells = []; this.held = false; this.mods = { reload: 1, blast: 1 }; this.reset();
   }
-  reset() { this.mods = { reload: 1, blast: 1 }; this.state = {}; for (const id of this.ids) this.state[id] = { ammo: CFG.guns[id].rounds, cool: 0, reload: 0 }; this.shells.length = 0; this.stats = { shots: 0 }; }
+  reset() { this.mods = { reload: 1, blast: 1 }; this.held = false; this.state = {}; for (const id of this.ids) this.state[id] = { ammo: CFG.guns[id].rounds, cool: 0, reload: 0 }; this.shells.length = 0; this.stats = { shots: 0 }; }
   select(id) { if (this.cur === id) return; this.cur = id; this.fresh = false; this.G.bus.emit('gun', id); }
   press() { this.held = true; this.fresh = true; }
   release() { this.held = false; }
@@ -18,7 +18,7 @@ export class Weapons {
   fire(id) {
     const g = CFG.guns[id], s = this.state[id], pl = this.G.plane; s.ammo--; s.cool = g.rate; if (s.ammo <= 0) s.reload = this.reloadTime(id);
     pl.muzzle(p, id === 'g25' ? 3.5 : id === 'g40' ? -3 : 0.5); const a = rand(6.28), r = g.spread * Math.sqrt(Math.random()); t.set(pl.aim.x + Math.cos(a) * r, 0, pl.aim.z + Math.sin(a) * r); t.y = this.G.terrain.height(t.x, t.z);
-    const L = p.distanceTo(t); this.shells.push({ id, g, x: p.x, y: p.y, z: p.z, dx: (t.x - p.x) / L, dy: (t.y - p.y) / L, dz: (t.z - p.z) / L, age: 0 });
+    const L = p.distanceTo(t); this.shells.push({ id, g, x: p.x, y: p.y, z: p.z, dx: (t.x - p.x) / L, dy: (t.y - p.y) / L, dz: (t.z - p.z) / L, age: 0, want: { x: t.x, z: t.z } });
     pl.kick = Math.min(1, pl.kick + (id === 'g105' ? 1 : id === 'g40' ? 0.45 : 0.12)); pl.shake(id === 'g105' ? 0.55 : id === 'g40' ? 0.2 : 0.07); if (id === 'g105') this.G.view.flash = 0.7;
     this.stats.shots++; this.G.bus.emit('fire', { id, tof: L / g.speed, x: pl.aim.x, z: pl.aim.z });
   }
@@ -30,7 +30,7 @@ export class Weapons {
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const b = this.shells[i], step = b.g.speed * dt, nx = b.x + b.dx * step, ny = b.y + b.dy * step, nz = b.z + b.dz * step; b.age += dt; let hit = null;
       if (ny < 45) hit = this.trace(b, nx, ny, nz);
-      if (hit || b.age > 6) { this.shells.splice(i, 1); if (hit) this.G.combat.detonate(hit.x, hit.y, hit.z, b.id, hit); continue; }
+      if (hit || b.age > 6) { this.shells.splice(i, 1); if (hit) hit.want = b.want; if (hit) this.G.combat.detonate(hit.x, hit.y, hit.z, b.id, hit); continue; }
       b.x = nx; b.y = ny; b.z = nz; const k = b.id === 'g25' ? [0.22, 0.022, 5, 3.2, 1.5] : b.id === 'g40' ? [0.36, 0.028, 6, 3.4, 1.4] : [0.62, 0.03, 7, 4.4, 2.2];
       this.G.fx.sprite(nx, ny, nz, k[0], k[2], k[3], k[4], 1, b.dx * b.g.speed, b.dy * b.g.speed, b.dz * b.g.speed, k[1], 1.6);
       if (b.id === 'g105' && b.age > 0.12) this.G.fx.emit(nx, ny, nz, rsym(0.5), rsym(0.5), rsym(0.5), { life: 0.9, size: 0.5, grow: 1.6, r: 0.5, g: 0.5, b: 0.5, a: 0.22, heat: 0.4 });

@@ -34,7 +34,7 @@ void main(){
   float line = 0.965 + 0.035 * sin(uv.y * uRes.y * 1.5708);
   if (uMode < 0.5) {                       // daylight TV
     c += b * 0.55 + uFlash * 0.10;
-    c = c * 1.22; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+    c = c * 1.42; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
     float l = dot(c, vec3(0.3, 0.59, 0.11));
     c = mix(vec3(l), c, 0.66) * vec3(1.02, 1.0, 0.95);
     c = pow(max(c, 0.0), vec3(1.0 / 2.2));

@@ -15,6 +15,8 @@ export const CFG = {
             blast: 7.5, kill: 3.6, damage: 190, carve: 1.55, push: 9, crater: 0.55, shake: 0.35, auto: true },
     g105: { id: 'g105', name: '105MM', rounds: 1,  rate: 0.5,   reload: 6.0, speed: 235, spread: 0,
             blast: 17, kill: 9, damage: 900, carve: 3.9, push: 17, crater: 1.7, shake: 1.0, auto: false },
+    // enemy weapon: same blast code, not selectable
+    rocket: { id: 'rocket', name: 'ROCKET', blast: 4, kill: 1.6, damage: 60, carve: 1.25, push: 7, crater: 0.3, shake: 0 },
   },
   dangerClose: { g25: 9, g40: 17, g105: 30 },
   // Quality tiers; the governor walks down this list when frames are late.

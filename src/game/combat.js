@@ -5,15 +5,18 @@ import { rand } from '../engine/util.js';
 export class Combat {
   constructor(G) { this.G = G; }
   detonate(x, y, z, id, hit = {}, owner = 'player') {
-    const G = this.G, g = CFG.guns[id], k = owner === 'player' ? G.weapons.mods.blast : 1, blast = g.blast * k, carve = g.carve * k; let voxels = 0;
-    G.structures.near(x, y, z, carve * 2, (b) => { const l = b.carve(x, y, z, carve); voxels += l.length; G.debris.fromVoxels(b, l, x, y, z, g.push); });
+    const G = this.G, g = CFG.guns[id], k = owner === 'player' ? G.weapons.mods.blast : 1, blast = g.blast * k, carve = g.carve * k; let voxels = 0, house = 0;
+    G.structures.near(x, y, z, carve * 2, (b) => { const l = b.carve(x, y, z, carve); voxels += l.length; if (b === G.house) house = l.length; if (l.length) G.nav && (G.nav.dirty = true); G.debris.fromVoxels(b, l, x, y, z, g.push); });
     const ground = G.terrain.height(x, z), low = y - ground < carve * 0.9 + 0.3;
     if (low) { if (g.crater && hit.kind !== 'building') G.terrain.crater(x, z, g.crater * 2.3 * Math.sqrt(k), g.crater * 0.85); G.terrain.scorch(x, z, id === 'g25' ? 1.1 : blast * 0.62, id === 'g25' ? 0.35 : 0.8, id === 'g25' ? 0.4 : 1); }
     if (id !== 'g25') G.debris.impulse(x, y, z, blast, g.push);
     G.fx.explosion(x, y, z, id, hit.kind === 'building'); if (voxels > 6) G.fx.dust(x, y, z, Math.min(5, 1.5 + voxels * 0.012), Math.min(9, 2 + voxels * 0.03));
     G.plane.shake(g.shake * 0.32);
-    const res = { x, y, z, id, owner, voxels, blast, kills: 0, friendly: 0, vehicles: 0, kind: hit.kind };
+    const res = { x, y, z, id, owner, voxels, house, blast, kills: 0, friendly: 0, vehicles: 0, kind: hit.kind };
     G.vehicles?.blast(x, y, z, g, blast, k, res, hit); G.soldiers?.blast(x, y, z, g, blast, k, res, hit); G.props?.blast(x, y, z, g, blast);
+    if (G.mission?.live && owner === 'player') { // context the radio reacts to
+      const gap = G.mission.friendGap(x, z); res.nearFriend = gap < blast * 0.55 && id !== 'g25'; res.nearHouse = gap < 22; res.enemyNear = G.soldiers.list.some((s) => s.side === 0 && Math.hypot(s.x - x, s.z - z) < 26); res.occluded = hit.kind === 'building' && hit.building !== G.house && hit.want && Math.hypot(hit.want.x - x, hit.want.z - z) > 6 && G.soldiers.list.some((s) => s.side === 0 && Math.hypot(s.x - hit.want.x, s.z - hit.want.z) < 9);
+    }
     G.bus.emit('blast', res); return res;
   }
 }

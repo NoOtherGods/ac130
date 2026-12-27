@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { CFG } from '../config.js';
-import { clamp, rsym, vnoise } from '../engine/util.js';
+import { clamp, rand, vnoise } from '../engine/util.js';
 
 const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), r = new THREE.Vector3(), f = new THREE.Vector3(), e = new THREE.Vector3();
 
 // The aircraft orbits; the gunner's camera is stabilised on a point on the ground.
 export class Plane {
   constructor(G) { this.G = G; this.angle = 0.6; this.pos = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.vel = { x: 0, y: 0 }; this.zoom = 0; this.fov = CFG.zooms[0]; this.trauma = 0; this.t = 0; this.locked = 0; this.kick = 0; }
-  reset() { this.angle = 0.6; this.aim.set(0, 0, 0); this.zoom = 0; }
+  reset() { this.angle = rand(6.28); this.aim.set(0, 0, 0); this.vel.x = this.vel.y = 0; this.zoom = 0; }
   // dx, dy in CSS pixels of thumb travel
   drag(dx, dy) { const sp = Math.hypot(dx, dy), g = this.sens * (1 + Math.min(1.1, sp * 0.03)); this.vel.x += dx * g; this.vel.y += dy * g; }
   get sens() { return this.G.settings?.sens ?? 1.25; }

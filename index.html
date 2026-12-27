@@ -21,7 +21,11 @@
   <svg id="ret" viewBox="-120 -90 240 180"><g id="reticle"></g><g id="hitmark"><path d="M-13-13L-7-7M13-13L7-7M-13 13L-7 7M13 13L7 7"/></g></svg>
   <div id="tof"></div>
   <div id="tl"><pre id="tele"></pre></div>
-  <div id="tr"><button class="btn sm" id="rebuild">REBUILD</button><button class="btn sm" id="fps">FPS</button></div>
+  <div id="tr"><button class="btn sm" id="fps">FPS</button><button class="btn sm" id="pause">II</button></div>
+  <div id="top"><b id="clock"></b><span id="clocksub"></span></div>
+  <div id="house"><span>HOUSE</span><div><i id="hbar"></i></div><span id="men"></span></div>
+  <div id="marks"></div>
+  <div id="caption"></div>
   <svg id="compassw" viewBox="-20 -20 40 40"><g id="compass"><circle r="15"/><path d="M0-15V-8M0 15V11M15 0H11M-15 0H-11"/><text y="-2" dy="0">N</text></g></svg>
   <pre id="fpsv"></pre>
   <div id="guns"></div>
@@ -31,11 +35,13 @@
 </div>
 <div id="menu">
   <h1>NIGHTJAR</h1>
-  <p id="sub">Firing range. Left thumb drags to aim, right thumb fires.</p>
-  <button id="start" disabled>LOADING</button>
+  <p>Copper Two is trapped in the house. Keep the enemy off them until extraction.</p>
+  <div class="row"><button id="start" class="big" disabled>LOADING</button><button id="endless" class="big" disabled>ENDLESS LOCKED</button></div>
+  <p class="how">Left thumb drags to aim. Right thumb fires. Shells take time to land, so lead anything that moves.</p>
   <p id="err"></p>
-  <small id="ver"></small>
+  <small id="ver"></small><small id="best"></small><small id="credit">Voices: LibriTTS-R, CC BY 4.0</small>
 </div>
+<div id="sheet"><h2 id="shead"></h2><p id="stext"></p><div class="row" id="sbtn"></div></div>
 <div id="rotate"><svg viewBox="0 0 60 60"><rect x="6" y="19" width="48" height="24" rx="4"/><path d="M22 10a22 22 0 0 1 20 0M42 10l-1-5M42 10l-5 2"/></svg><p>Turn your iPhone sideways</p></div>
 <script type="module" src="/src/main.js"></script>
 </body>

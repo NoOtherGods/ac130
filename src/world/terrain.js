@@ -20,7 +20,7 @@ export class Terrain {
     this.hot = 0; this.coolT = 0;
 
     const noise = this.noiseTex();
-    const near = this.paint(2048, S), far = this.paint(1024, 1400);
+    const near = this.paint(2048, S), far = this.paint(2048, 1400);
     this.mesh = new THREE.Mesh(this.grid(), this.material(near, noise, S, true));
     this.mesh.receiveShadow = true; scene.add(this.mesh);
 

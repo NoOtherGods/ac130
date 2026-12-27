@@ -43,7 +43,7 @@ export class Building {
     // Slabs may cantilever further than walls. Both limits start just above what the intact design needs.
     this.solve(); let slab = 0, wall = 0; for (let i = 0; i < this.grid.length; i++) if (this.grid[i] && this.dist[i] < 255) { if (isSlab(this.grid[i])) slab = Math.max(slab, this.dist[i]); else wall = Math.max(wall, this.dist[i]); }
     this.spanSlab = slab + 1; this.spanWall = wall + 1;
-    this.addCollider(); this.build(); this.dirty = false; this.pending = 0;
+    this.addCollider(); this.build(); if (this.cap < this.faces * 1.35) { this.room = Math.ceil(this.faces * 1.45); this.build(); } this.dirty = false; this.pending = 0;
   }
 
   addCollider() {
@@ -105,7 +105,7 @@ export class Building {
       for (let f = 0; f < n; f++) { const v = f * 4, k = f * 6; b.i[k] = v; b.i[k + 1] = v + 1; b.i[k + 2] = v + 2; b.i[k + 3] = v; b.i[k + 4] = v + 2; b.i[k + 5] = v + 3; }
       this.fresh = true;
     };
-    if (!cap) alloc(Math.max(1500, need)); let f = 0; const col = [0, 0, 0], ao = [0, 0, 0, 0];
+    if (!cap) alloc(Math.max(1500, need)); else if (this.room) { alloc(this.room); this.room = 0; } let f = 0; const col = [0, 0, 0], ao = [0, 0, 0, 0], o = [0, 0, 0], o2 = [0, 0, 0];
     for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) {
       const m = grid[i]; if (!m) continue; let coloured = false;
       for (let d = 0; d < 6; d++) {
@@ -114,7 +114,7 @@ export class Building {
         const F = FACES[d], b = this.buf, covered = ax >= 0 && az >= 0 && ax < nx && az < nz && top[ax + az * nx] > ay ? 0.42 : 1, glow = m === 6 ? 1.6 : covered;
         for (let q = 0; q < 4; q++) {
           const C = F.c[q], v = f * 4 + q; b.p[v * 3] = (x + C[0]) * VS - this.hx; b.p[v * 3 + 1] = (y + C[1]) * VS; b.p[v * 3 + 2] = (z + C[2]) * VS - this.hz;
-          const o = [0, 0, 0], o2 = [0, 0, 0]; o[F.u] = C[F.u] * 2 - 1; o2[F.v] = C[F.v] * 2 - 1;
+          o[0] = o[1] = o[2] = o2[0] = o2[1] = o2[2] = 0; o[F.u] = C[F.u] * 2 - 1; o2[F.v] = C[F.v] * 2 - 1;
           const s1 = at(ax + o[0], ay + o[1], az + o[2]) ? 1 : 0, s2 = at(ax + o2[0], ay + o2[1], az + o2[2]) ? 1 : 0, s3 = at(ax + o[0] + o2[0], ay + o[1] + o2[1], az + o[2] + o2[2]) ? 1 : 0;
           let a = s1 && s2 ? 3 : s1 + s2 + s3; if (ay === 0 && d !== 2 && C[1] === 0) a = Math.max(a, 1.5); a = 1 - a * 0.17; ao[q] = a; const k = a * glow, w = v * 4;
           b.c[w] = Math.min(255, col[0] * k); b.c[w + 1] = Math.min(255, col[1] * k); b.c[w + 2] = Math.min(255, col[2] * k); b.c[w + 3] = 255;
@@ -150,7 +150,7 @@ export class Building {
 
   // Drop everything that lost its support, grouped into slabs.
   collapse() {
-    this.solve(); const { grid, dist, nx, ny, nz, sz } = this, fall = [], lost = 1 - this.count / this.total, ls = Math.max(3, this.spanSlab - lost * 26), lw = Math.max(2, this.spanWall - lost * 9);
+    this.solve(); const { grid, dist, nx, ny, nz, sz } = this, fall = [], lost = (1 - this.count / this.total) * (this.isHouse ? 0.35 : 1), ls = Math.max(3, this.spanSlab - lost * 26), lw = Math.max(2, this.spanWall - lost * 9);
     // The more of the building is gone, the less it can hold: damage cascades.
     for (let i = 0; i < grid.length; i++) if (grid[i] && dist[i] > (isSlab(grid[i]) ? ls : lw)) fall.push(i); if (!fall.length) return 0;
     const n = fall.length, bx = n > 500 ? 5 : n > 160 ? 4 : n > 40 ? 3 : 2, by = n > 160 ? 3 : 2, groups = new Map();
