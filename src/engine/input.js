@@ -16,7 +16,7 @@ export class Input {
     document.addEventListener('touchmove', (e) => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
     document.addEventListener('touchstart', (e) => { if (e.target.closest?.('#stage, #hud')) e.preventDefault(); }, { passive: false });
 
-    window.addEventListener('keydown', (e) => { if (e.repeat) return; const k = e.key.toLowerCase(); if (k === ' ') G.weapons.press(); else if (k >= '1' && k <= '3') G.weapons.select(['g25', 'g40', 'g105'][k - 1]); else if (k === 'v') G.cycleView(); else if (k === 'z') G.cycleZoom(); else if (k === 'f') G.toggleFps(); });
+    window.addEventListener('keydown', (e) => { if (e.repeat) return; const k = e.key.toLowerCase(); if (k === ' ') G.weapons.press(); else if (k >= '1' && k <= '3') G.weapons.select(['g25', 'g40', 'g105'][k - 1]); else if (k === 'v') G.cycleView(); else if (k === 'z') G.cycleZoom(); else if (k === 'f') G.toggleFps(); else if (k === 'x') G.air.flare(); });
     window.addEventListener('keyup', (e) => { if (e.key === ' ') G.weapons.release(); });
   }
   clear() { this.aimId = this.fireId = null; document.getElementById('fire').classList.remove('on'); this.G.weapons.release(); }

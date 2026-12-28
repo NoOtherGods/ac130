@@ -160,14 +160,14 @@ export class Building {
       if (d * MATS[m].t < r * (0.72 + 0.55 * n)) { grid[i] = 0; this.count--; this.collider?.setVoxel(x, y, z, false); out.push({ i, m, x, y, z }); touched = true; }
       else if (d < r * 1.9) { this.soot[i] = Math.min(230, this.soot[i] + 190 * soot * (1 - d / (r * 1.9)) * (0.5 + n)); touched = true; }
     }
-    if (touched) this.dirty = true; if (out.length) this.pending = this.pending || 0.09; return out;
+    if (touched) this.dirty = true; if (out.length) this.pending = this.pending || 0.09; this.bare(); return out;
   }
 
   // Overpressure: windows and greenhouse panes within r blow out. Returns some of them for the debris system.
   shatter(wx, wy, wz, r) {
     const X = this.lx(wx, wz) + this.hx, Z = this.lz(wx, wz) + this.hz, Y = wy - this.y, out = [], { nx, ny, sz, grid } = this;
     for (let i = 0; i < grid.length; i++) { const m = grid[i]; if (m !== 13 && m !== 5 && m !== 6) continue; const x = i % nx, y = ((i / nx) | 0) % ny, z = (i / sz) | 0; if (Math.hypot((x + 0.5) * VS - X, (y + 0.5) * VS - Y, (z + 0.5) * VS - Z) > r * (0.75 + 0.35 * Math.random())) continue; grid[i] = 0; this.count--; this.collider?.setVoxel(x, y, z, false); out.push({ i, m, x, y, z }); }
-    if (out.length) { this.dirty = true; this.pending = this.pending || 0.2; } return out;
+    if (out.length) { this.dirty = true; this.pending = this.pending || 0.2; this.bare(); } return out;
   }
   voxelWorld(x, y, z) { return this.toWorld((x + 0.5) * VS - this.hx, (y + 0.5) * VS, (z + 0.5) * VS - this.hz); }
 
@@ -183,7 +183,7 @@ export class Building {
       g.n++; g.x0 = Math.min(g.x0, x); g.x1 = Math.max(g.x1, x); g.y0 = Math.min(g.y0, y); g.y1 = Math.max(g.y1, y); g.z0 = Math.min(g.z0, z); g.z1 = Math.max(g.z1, z);
       grid[i] = 0; this.count--; this.collider?.setVoxel(x, y, z, false);
     }
-    this.dirty = true; this.pending = 0.35; const col = [0, 0, 0];
+    this.dirty = true; this.pending = 0.35; this.bare(); const col = [0, 0, 0];
     for (const g of groups.values()) {
       const c = this.toWorld((g.x0 + g.x1 + 1) / 2 * VS - this.hx, (g.y0 + g.y1 + 1) / 2 * VS, (g.z0 + g.z1 + 1) / 2 * VS - this.hz), m = g.m; this.color(m, g.i, col);
       const full = g.n / ((g.x1 - g.x0 + 1) * (g.y1 - g.y0 + 1) * (g.z1 - g.z0 + 1)), k = full > 0.7 ? 1 : 0.75 + full * 0.25;
@@ -193,6 +193,8 @@ export class Building {
   }
 
   dispose() { this.G.scene.remove(this.mesh); this.mesh.geometry.dispose(); if (this.collider) this.G.physics.world.removeCollider(this.collider, false); }
+  // The physics engine aborts on a voxel shape with nothing in it, so the shape goes with the last few blocks.
+  bare() { if (this.collider && this.count < 3) { this.G.physics.world.removeCollider(this.collider, true); this.collider = null; } }
   update(dt) {
     if (this.spec.fuel && !this.blown && this.total - this.count > 12) { this.blown = true; this.fuse = rand(0.1, 0.35); } if (this.fuse > 0 && (this.fuse -= dt) <= 0) this.G.bus.emit('tank', this);
     if (this.pending > 0 && (this.pending -= dt) <= 0) { this.pending = 0; this.collapse(); }

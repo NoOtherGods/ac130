@@ -5,7 +5,7 @@ const C = 2, N = CFG.mapSize / C, HALF = CFG.mapSize / 2; // two-metre cells
 
 // A flow field: every cell knows which way leads to the house. Hundreds of men can share one.
 export class Nav {
-  constructor(G, goal) { this.G = G; this.goal = goal; this.block = new Uint8Array(N * N); this.cost = new Float32Array(N * N); this.dirty = true; this.wait = 0; this.route = { goal: null, cost: new Float32Array(N * N) }; }
+  constructor(G, goal) { this.G = G; this.goal = goal; this.cuts = []; this.block = new Uint8Array(N * N); this.cost = new Float32Array(N * N); this.dirty = true; this.wait = 0; this.route = { goal: null, cost: new Float32Array(N * N) }; }
   idx(x, z) { const i = Math.floor((x + HALF) / C), j = Math.floor((z + HALF) / C); return i < 0 || j < 0 || i >= N || j >= N ? -1 : i + j * N; }
   blocked(x, z) { const i = this.idx(x, z); return i < 0 || this.block[i] > 0; }
   update(dt) { this.wait -= dt; if (this.dirty && this.wait <= 0) { this.rebuild(); this.dirty = this.moved = false; this.wait = 1.2; } else if (this.moved && this.wait <= 0) { this.flood(this.goal, this.cost); this.moved = false; this.wait = 0.8; } }
@@ -19,7 +19,7 @@ export class Nav {
         if (n > 1) B[i + j * N] = 1;
       }
     }
-    const M = this.G.map; if (M.river) { if (!this.wetCells) { this.wetCells = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) * C - HALF, z = (j + 0.5) * C - HALF; if (distPath(M.river.pts, x, z) < M.river.w * 0.5 && !M.roads.some((r) => distPath(r.pts, x, z) < r.w * 0.5 + 0.8)) this.wetCells.push(i + j * N); } } for (const i of this.wetCells) B[i] = 1; }
+    const M = this.G.map; if (M.river) { if (!this.wetCells) { this.wetCells = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) * C - HALF, z = (j + 0.5) * C - HALF; if (distPath(M.river.pts, x, z) < M.river.w * 0.5 && !M.roads.some((r) => distPath(r.pts, x, z) < r.w * 0.5 + 0.8)) this.wetCells.push(i + j * N); } } for (const i of this.wetCells) B[i] = 1; for (const c of this.cuts) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (Math.hypot((i + 0.5) * C - HALF - c.x, (j + 0.5) * C - HALF - c.z) < c.r) B[i + j * N] = 1; }
     for (const p of this.G.props?.solid || []) { const i = this.idx(p.x, p.z); if (i >= 0) B[i] = 1; }
     this.flood(this.goal, this.cost); if (this.route.goal) this.flood(this.route.goal, this.route.cost);
   }

@@ -10,7 +10,8 @@ A 3D gunship game for iPhone Safari. Three.js + Rapier, no server.
 ## Tests
 
 - `npm test` drives menus, touch, friendly fire, win/lose and upgrades in headless Chromium.
-- `node test/bot.mjs story 0.45` plays a full mission with a bot of that skill (0 to 1; add minutes and a map id to choose the map) and reports balance and CPU cost.
+- `node test/campaign.mjs` checks the campaign rules: levels, civilians, missiles, wounded men, danger close, bridges, hostages, convoy, replay.
+- `node test/bot.mjs bridge 0.45` plays one campaign mission or demo by its id. `node test/bot.mjs story 0.45` plays a full mission with a bot of that skill (0 to 1; add minutes and a map id to choose the map) and reports balance and CPU cost.
 
 ## Code map
 
@@ -21,9 +22,16 @@ A 3D gunship game for iPhone Safari. Three.js + Rapier, no server.
 
 Maps are plain data in `src/world/maps.js` (buildings, roads, spawn points, landing zone, weather); `G.loadMap(id)` swaps them. Upgrades live in `UPGRADES` in `src/game/mission.js`, the rescue helicopter in `src/game/helicopter.js`, enemy ones in `src/game/choppers.js`.
 
-The Cold Farm is an escort mission: its `push` block in `maps.js` lists the stops, the time limit and every ambush, and `src/game/escort.js` runs it.
+## Campaign
 
-Room left for later builds: everything that happens is announced on `G.bus` (replays, objectives and scoring can listen); `Combat.detonate` takes an owner, so any side can shoot; `SIDE.CIVILIAN` is reserved in `soldiers.js`; `Mission` holds all the rules, so new mission types replace that one file; `G.timeScale` slows the world for replays.
+`src/game/levels.js` holds everything you would want to tune: the five difficulty levels (`TIERS`), the eight missions (`CAMPAIGN`), the two demos (`DEMOS`) and saved progress. Each level adds one problem.
+
+- `plans.js` turns a mission's kind into stops, a time limit and ambushes. `escort.js` walks the squad through them, `escort2.js` adds the hostage rescue and the convoy.
+- `civs.js` civilians and telling them apart, `air.js` missiles, flares, smoke and danger close calls.
+- `replay.js` stages the best shot again from a note of who stood where, and takes the before and after pictures.
+- `menu.js` menus, briefings and the result screen.
+
+Everything that happens is announced on `G.bus`.
 
 ## Credits
 

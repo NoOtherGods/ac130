@@ -18,7 +18,7 @@ export class Plane {
   update(dt) {
     this.t += dt; this.angle += dt * Math.PI * 2 / CFG.plane.period; const { radius, altitude } = CFG.plane;
     this.pos.set(Math.cos(this.angle) * radius, altitude + Math.sin(this.t * 0.31) * 3, Math.sin(this.angle) * radius);
-    this.fov += (CFG.zooms[this.zoom] - this.fov) * Math.min(1, dt * 9);
+    this.fov += ((this.force || CFG.zooms[this.zoom]) - this.fov) * Math.min(1, dt * 9);
     // spend queued thumb travel over a few frames: smooth without feeling laggy
     const k = Math.min(1, dt * 26), px = this.vel.x * k, py = this.vel.y * k; this.vel.x -= px; this.vel.y -= py;
     if (px || py) {

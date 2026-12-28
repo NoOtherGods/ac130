@@ -14,7 +14,7 @@ export async function open({ w = 852, h = 393, dsf = 1, touch = true, pause = tr
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver|deprecated/.test(m.text())) errors.push(m.type() + ': ' + m.text()); });
-  await page.goto(`http://localhost:${srv.address().port}/`); await page.waitForSelector('body.ready', { timeout: 60000 });
+  await page.goto(`http://localhost:${srv.address().port}/`); for (let i = 0; !(await page.$('body.ready')); i++) { const why = errors.find((e) => /^(pageerror|error)/.test(e)); if (why || i > 300) { await browser.close(); srv.close(); throw new Error('did not start: ' + (why || 'timed out')); } await page.waitForTimeout(100); }
   if (pause) await page.evaluate(() => { G.paused = true; });
   const run = (sec, draw = true) => page.evaluate(([s, d]) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) G.step(1 / 60); if (d) { G.draw(); G.hud.update(1); } }, [sec, draw]);
   return { page, errors, run, close: async () => { await browser.close(); srv.close(); } };

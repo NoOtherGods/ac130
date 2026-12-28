@@ -46,6 +46,7 @@ function river() {
     house({ x: -62, z: 38, w: 12, d: 10, floors: 2, seed: 25, yaw: -0.4, tint: T.grey }), house({ x: -44, z: -64, w: 12, d: 10, floors: 2, seed: 26, yaw: 0.2, tint: T.ochre }), house({ x: 26, z: -66, w: 12, d: 9, floors: 2, seed: 27, yaw: -0.15, tint: T.pale }), house({ x: 64, z: -74, w: 11, d: 9, floors: 1, seed: 28, yaw: 0.4, tint: T.clay }), shed({ x: -8, z: -84, w: 16, d: 10, h: 4.5, seed: 4, yaw: 0.05, tint: T.grey }),
     shed({ x: 76, z: 18, w: 14, d: 9, h: 4, seed: 5, yaw: 1.2, tint: T.rust }), tower({ x: -52, z: 6, h: 8, yaw: 0.2, tint: T.white }), house({ x: 6, z: 78, w: 11, d: 9, floors: 1, seed: 29, yaw: -0.2, tint: T.sand }),
     wall({ x: 2, z: 14.5, len: 12, yaw: -0.08, tint: T.pale }), wall({ x: -13.6, z: 1, len: 12, yaw: 1.5, tint: T.pale }), wall({ x: 0, z: -14, len: 14, yaw: -0.08, h: 2, tint: T.pale }), wall({ x: 50, z: 30, len: 14, yaw: 0.8, tint: T.clay }), wall({ x: -46, z: 26, len: 12, yaw: 0.2, tint: T.grey }),
+    ...[[-28.8, -36], [-20.7, -36], [45.2, -35], [53.4, -35]].map(([x, z]) => wall({ x, z, len: 19, h: 1.5, yaw: 1.57, tint: T.grey })), // parapets on the two bridges
   ];
   const west = [[-60, -700], [-30, -300], [-24, -112], [-24, -60], [-25, -34], [-22, -6], [-16, 26], [10, 32], [52, 30], [84, 34], [130, 46], [700, 180]], east = [[260, -700], [90, -200], [58, -112], [50, -60], [49, -34], [48, -4], [50, 30]], south = [[10, 32], [22, 66], [26, 110], [40, 300], [60, 700]], far = [[-700, 90], [-200, 72], [-112, 62], [-62, 52], [-40, 36], [-16, 26]];
   return {

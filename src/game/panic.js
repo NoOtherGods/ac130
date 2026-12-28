@@ -13,7 +13,7 @@ export class Panic {
   constructor(G) { this.G = G; }
   // k: 0 at the edge of the shock .. 1 at the centre. hurt: took real damage.
   shock(s, x, z, d, k, id, hurt) { if (s.shock && s.shock.k > k) return; s.shock = { x, z, k, id, hurt, t: d / 115 }; }
-  drop(s) { if (s.unarmed) return; s.unarmed = true; s.rocket = false; s.rounds = 0; this.G.debris.bit(s.x, s.y + 1.1, s.z, 0.32, [34, 34, 34], rsym(2), rand(1, 3), rsym(2), 0.3); }
+  drop(s) { if (s.unarmed) return; s.unarmed = true; s.rocket = s.sam = s.rush = false; s.rounds = 0; this.G.debris.bit(s.x, s.y + 1.1, s.z, 0.32, [34, 34, 34], rsym(2), rand(1, 3), rsym(2), 0.3); }
   land(s, q) {
     const G = this.G, big = q.id === 'g105', dx = s.x - q.x, dz = s.z - q.z, l = Math.hypot(dx, dz) + 0.1; s.fear = (s.fear || 0) + (big ? 0.45 + q.k : 0.14 + q.k * 0.45); s.from = { x: q.x, z: q.z }; s.rounds = 0;
     if (q.hurt) G.fx.blood(s.x, s.y + 1, s.z, dx / l * 3, 1, dz / l * 3, 0.5);

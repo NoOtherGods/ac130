@@ -13,8 +13,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
-  <script type="module" crossorigin src="./assets/index-DyGOSepT.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Do3dRnOD.css">
+  <script type="module" crossorigin src="./assets/index-CXfXB_uU.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Cy0pxII9.css">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -24,7 +24,9 @@
   <div id="tl"><pre id="tele"></pre></div>
   <div id="tr"><button class="btn sm" id="fps">FPS</button><button class="btn sm" id="pause">II</button></div>
   <div id="top"><b id="clock"></b><span id="clocksub"></span></div>
-  <div id="house"><span id="hname">HOUSE</span><div><i id="hbar"></i></div><span id="men"></span></div>
+  <div id="house"><span id="hname">HOUSE</span><div><i id="hbar"></i></div><span id="men"></span><p id="squad"></p></div>
+  <div id="warn"></div>
+  <div id="banner"></div>
   <div id="boxes"></div>
   <div id="marks"></div>
   <div id="caption"></div>
@@ -32,21 +34,23 @@
   <pre id="fpsv"></pre>
   <div id="guns"></div>
   <button class="btn" id="strike" hidden><small>AIR STRIKE</small><b></b></button>
+  <button class="btn" id="flares" hidden><small>FLARES</small><b id="flaren">x3</b></button>
   <button class="btn" id="view"><small>VIEW</small><b id="vname">TV</b></button>
   <button class="btn" id="zoom"><small>ZOOM</small><b id="zname">1x</b></button>
   <button id="fire">FIRE</button>
 </div>
 <div id="menu">
   <h1>NIGHTJAR</h1>
-  <div class="row" id="maps"></div>
+  <div class="row" id="tabs"><button data-tab="camp">CAMPAIGN</button><button data-tab="demo">DEMOS</button><button data-tab="free">FREE PLAY</button><button id="install">ADD TO HOME SCREEN</button></div>
+  <div class="row" id="cards"></div>
+  <div class="row" id="tiers"></div>
   <p id="blurb"></p>
   <div class="row"><button id="start" class="big" disabled>LOADING</button><button id="endless" class="big" disabled>ENDLESS LOCKED</button></div>
-  <p class="how">Left thumb aims, right thumb fires. Lead anything that moves.</p>
-  <button id="install">ADD TO HOME SCREEN</button>
   <p id="err"></p>
-  <small id="ver"></small><small id="best"></small><small id="credit">Radio: Chatterbox, Kokoro</small>
+  <small id="ver"></small><small id="credit">Radio: Chatterbox, Kokoro</small>
 </div>
-<div id="sheet"><h2 id="shead"></h2><p id="stext"></p><div class="row" id="sbtn"></div></div>
+<div id="sheet"><h2 id="shead"></h2><p id="stext"></p><div class="row" id="spics"></div><div class="row" id="sbtn"></div></div>
+<div id="film"><span id="filmtext"></span><span>TAP TO SKIP</span></div>
 <div id="rotate"><svg viewBox="0 0 60 60"><rect x="6" y="19" width="48" height="24" rx="4"/><path d="M22 10a22 22 0 0 1 20 0M42 10l-1-5M42 10l-5 2"/></svg><p>Turn your iPhone sideways</p></div>
 </body>
 </html>
