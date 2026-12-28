@@ -4,11 +4,11 @@ import { lambert } from '../engine/sensor.js';
 import { rand, rsym, clamp, lerp, smooth } from '../engine/util.js';
 import { tinted, box } from '../world/props.js';
 
-const OLIVE = [74, 80, 62], DARK = [44, 48, 40], GLASS = [30, 38, 44];
+const DARK = [44, 48, 40], GLASS = [30, 38, 44];
 // Faces +z, wheels at y = 0.
-const hull = () => mergeGeometries([tinted(box(2.3, 1.9, 6.4, 0, 1.75, 0.4), ...OLIVE, 0.42), tinted(box(2.0, 1.2, 1.7, 0, 1.45, 4.3), ...OLIVE, 0.4), tinted(box(1.9, 0.75, 1.2, 0, 2.2, 3.9), ...GLASS, 0.34), tinted(box(1.7, 0.75, 3.4, 0, 3.0, -0.2), ...DARK, 0.95), tinted(box(0.4, 0.34, 0.7, 0.75, 3.0, -2.1), ...DARK, 1.5), tinted(box(0.4, 0.34, 0.7, -0.75, 3.0, -2.1), ...DARK, 1.5), tinted(box(0.85, 0.95, 6.2, 0, 2.2, -5.4), ...OLIVE, 0.4), tinted(box(0.22, 2.4, 1.1, 0, 3.2, -8.6), ...OLIVE, 0.36), tinted(box(3.2, 0.12, 0.9, 0, 2.5, -8.2), ...OLIVE, 0.34), tinted(box(2.34, 1.35, 1.5, 0, 1.7, 0.7), ...GLASS, 0.6), tinted(box(0.24, 0.8, 0.24, 0, 3.7, 0), ...DARK, 0.8),
+export const hull = (OLIVE = [74, 80, 62]) => mergeGeometries([tinted(box(2.3, 1.9, 6.4, 0, 1.75, 0.4), ...OLIVE, 0.42), tinted(box(2.0, 1.2, 1.7, 0, 1.45, 4.3), ...OLIVE, 0.4), tinted(box(1.9, 0.75, 1.2, 0, 2.2, 3.9), ...GLASS, 0.34), tinted(box(1.7, 0.75, 3.4, 0, 3.0, -0.2), ...DARK, 0.95), tinted(box(0.4, 0.34, 0.7, 0.75, 3.0, -2.1), ...DARK, 1.5), tinted(box(0.4, 0.34, 0.7, -0.75, 3.0, -2.1), ...DARK, 1.5), tinted(box(0.85, 0.95, 6.2, 0, 2.2, -5.4), ...OLIVE, 0.4), tinted(box(0.22, 2.4, 1.1, 0, 3.2, -8.6), ...OLIVE, 0.36), tinted(box(3.2, 0.12, 0.9, 0, 2.5, -8.2), ...OLIVE, 0.34), tinted(box(2.34, 1.35, 1.5, 0, 1.7, 0.7), ...GLASS, 0.6), tinted(box(0.24, 0.8, 0.24, 0, 3.7, 0), ...DARK, 0.8),
   ...[[-1.25, 2], [1.25, 2], [0, -6.2]].map(([x, z]) => tinted(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 8).rotateZ(Math.PI / 2).translate(x, 0.36, z), 26, 26, 26, 0.4))]);
-const rotor = () => mergeGeometries([0, 1, 2, 3].map((i) => tinted(new THREE.BoxGeometry(0.46, 0.05, 7.4).translate(0, 0, 3.8).rotateY(i * Math.PI / 2 + 0.3), 40, 42, 40, 0.34)));
+export const rotor = () => mergeGeometries([0, 1, 2, 3].map((i) => tinted(new THREE.BoxGeometry(0.46, 0.05, 7.4).translate(0, 0, 3.8).rotateY(i * Math.PI / 2 + 0.3), 40, 42, 40, 0.34)));
 
 // The ride home: flies in, sits down, waits for the squad, leaves.
 export class Helicopter {

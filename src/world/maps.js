@@ -1,6 +1,6 @@
-import { house, shed, wall, ell, tower, tank, container } from './blueprints.js';
+import { house, shed, wall, ell, tower, tank, container, barn, greenhouse, silo } from './blueprints.js';
 
-const T = { sand: [1, 1, 1], pale: [1.12, 1.1, 1.06], clay: [1.02, 0.86, 0.72], grey: [0.86, 0.9, 0.94], ochre: [1.1, 0.96, 0.74], blue: [0.42, 0.58, 0.7], rust: [0.86, 0.48, 0.34], green: [0.5, 0.62, 0.46], white: [1.25, 1.24, 1.2] };
+const T = { sand: [1, 1, 1], pale: [1.12, 1.1, 1.06], clay: [1.02, 0.86, 0.72], grey: [0.86, 0.9, 0.94], ochre: [1.1, 0.96, 0.74], blue: [0.42, 0.58, 0.7], rust: [0.86, 0.48, 0.34], green: [0.5, 0.62, 0.46], white: [1.25, 1.24, 1.2], red: [1.02, 0.56, 0.46], board: [0.96, 0.98, 0.98], slate: [0.8, 0.9, 1.02] };
 const at = (r, deg) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r];
 const ring = (r, ...deg) => deg.map((a) => at(r, a));
 const flatsFor = (b) => b.filter((h) => !h.wall).map((h) => ({ x: h.x, z: h.z, r: Math.hypot(h.nx, h.nz) * 0.25 + 1.5 }));
@@ -80,7 +80,50 @@ function depot() {
   };
 }
 
+// Cold farm country at night. Four men on foot have to get from their dead truck to the barn at the far corner.
+function farm() {
+  const S = T.slate, homes = [
+    house({ name: 'HOUSE', house: true, x: 4, z: 50, w: 14, d: 11, floors: 2, seed: 41, yaw: 0.08, tint: T.grey, hut: false, clutter: false }),
+    house({ x: -54, z: 38, w: 14, d: 10, floors: 2, seed: 42, yaw: 0.2, wall: 12, tint: T.board, roofTint: S, pitched: true }), barn({ x: -78, z: 20, w: 16, d: 11, h: 4.5, yaw: 1.4, tint: T.red }), shed({ x: -28, z: 60, w: 15, d: 9, h: 4, seed: 9, yaw: 0.2, tint: T.grey }),
+    shed({ x: -16, z: 10, w: 22, d: 12, h: 5.5, seed: 10, yaw: 0.1, tint: T.grey }), shed({ x: -4, z: -14, w: 20, d: 11, h: 5, seed: 11, yaw: 0.1, tint: T.rust }), container({ x: -30, z: -8, n: 1, yaw: 0.3, tint: T.blue }), container({ x: 4, z: 8, n: 2, yaw: 1.6, tint: T.green }), tank({ x: 14, z: -32, r: 4, h: 6, tint: T.white }), tank({ x: 23, z: -36, r: 4, h: 6, tint: T.white }),
+    silo({ x: 27, z: -3, r: 3, h: 11, tint: T.grey }), silo({ x: 34, z: -4, r: 3, h: 12, tint: T.white }), silo({ x: 28, z: 5, r: 2.5, h: 9, tint: T.grey }), house({ x: 42, z: 6, w: 11, d: 9, floors: 2, seed: 43, yaw: -0.1, wall: 3, tint: T.clay, roofTint: S, pitched: true }),
+    greenhouse({ x: 48, z: -40, len: 22, w: 8, yaw: 0.45 }), greenhouse({ x: 54, z: -29, len: 22, w: 8, yaw: 0.45 }), greenhouse({ x: 60, z: -18, len: 18, w: 8, yaw: 0.45 }),
+    barn({ x: 84, z: -68, w: 22, d: 14, h: 6, yaw: 0.35, tint: T.red, roofTint: S }), house({ x: 32, z: -84, w: 12, d: 9, floors: 2, seed: 44, yaw: 0.3, wall: 12, tint: T.board, roofTint: S, pitched: true }), house({ x: -70, z: -36, w: 12, d: 9, floors: 2, seed: 45, yaw: -0.2, wall: 12, tint: T.board, pitched: true }), barn({ x: -44, z: -66, w: 18, d: 12, h: 5, yaw: 0.1, tint: T.grey }),
+    house({ x: 74, z: 32, w: 12, d: 9, floors: 2, seed: 46, yaw: 0.2, wall: 12, tint: T.board, roofTint: S, pitched: true }), barn({ x: 92, z: 4, w: 15, d: 10, h: 4.5, yaw: 1.3, tint: T.grey }), barn({ x: 44, z: 66, w: 17, d: 11, h: 5, yaw: -0.3, tint: T.red }), house({ x: -20, z: 90, w: 11, d: 9, floors: 1, seed: 47, yaw: 0.1, wall: 12, tint: T.board, pitched: true }), tower({ x: -36, z: -34, h: 9, yaw: 0.2, tint: T.white }),
+    wall({ x: -62, z: 54, len: 12, h: 1.5, yaw: 0.3, tint: T.grey }), wall({ x: -36, z: 22, len: 9, h: 1.5, yaw: 1.5, tint: T.grey }), wall({ x: 16, z: 14, len: 10, h: 1.5, yaw: 0.2, tint: T.grey }), wall({ x: 36, z: -20, len: 10, h: 1.5, yaw: 0.5, tint: T.grey }), wall({ x: 70, z: -44, len: 12, h: 1.5, yaw: 0.4, tint: T.grey }),
+  ];
+  const west = [[-700, 130], [-200, 96], [-112, 82], [-84, 70], [-62, 60], [-40, 42], [-30, 27], [-6, 27], [18, 24], [48, 20], [84, 20], [130, 30], [700, 80]], north = [[-60, -700], [-30, -200], [-26, -112], [-22, -70], [-26, -36], [-34, -2], [-30, 27]], south = [[60, 700], [30, 200], [26, 112], [22, 74], [18, 24]], ne = [[700, -200], [200, -74], [112, -52], [78, -48], [66, -8], [48, 20]];
+  return {
+    flats: flatsFor(homes), roads: [{ w: 5, pts: west }, { w: 4.6, pts: north }, { w: 4.2, pts: south }, { w: 4.6, pts: ne }], tone: [0.58, 0.72, 0.62],
+    fields: [{ x: -90, z: -12, w: 38, d: 36, a: 0.1, c: [104, 112, 66] }, { x: -52, z: 0, w: 30, d: 34, a: 0.05, c: [74, 92, 50] }, { x: 54, z: 46, w: 34, d: 26, a: 0.1, c: [96, 104, 58] }, { x: 4, z: -58, w: 40, d: 30, a: 0.06, c: [112, 108, 70] }, { x: -84, z: 98, w: 60, d: 34, a: -0.2, c: [88, 100, 56] }, { x: -74, z: -78, w: 40, d: 46, a: 0.1, c: [98, 104, 60] }, { x: 98, z: 62, w: 44, d: 50, a: 0.1, c: [82, 98, 52] }, { x: 78, z: -98, w: 60, d: 26, a: 0.2, c: [104, 102, 64] }],
+    buildings: homes, foot: ring(104, 10, 48, 80, 110, 160, 200, 238, 270, 300, 336),
+    drive: [west.slice(2, 9), north.slice(2, 7).concat([[-6, 27]]), [[130, 30], [84, 20], [48, 20], [18, 24], [4, 26]], south.slice(2), ne.slice(2)],
+    squad: SQUAD, lz: [26, 48], cars: [[-83, 66, 0.9], [-40, 52, 1.2], [2, 20, 1.6], [8, 34, 0.3], [52, 13, 1.4], [70, -56, 0.8], [80, 27, 1.5], [-64, -26, 0.4]], stalls: [], poles: [[[-104, 88], [-76, 72], [-50, 57], [-34, 36], [-8, 32], [22, 30], [54, 26], [88, 26], [114, 32]]],
+    fences: [[[-108, 8], [-72, 6], [-66, -28]], [[-36, 14], [-40, -20], [-66, -20]], [[36, 34], [72, 40]], [[-16, -44], [26, -46], [28, -70]], [[-100, 60], [-70, 48]], [[96, -44], [98, -10]], [[20, 88], [50, 82]]], bales: [[-58, 4], [-52, -6], [-46, 6], [-60, -10], [2, -56], [10, -62], [-6, -64], [56, 48], [62, 44], [-88, -8], [-94, -18], [-82, -20]],
+    lamps: [[-46, 41, 11], [-16, 18, 13], [6, -7, 10], [34, 2, 12], [44, 12, 9], [70, -58, 13], [4, 43, 11], [-28, 53, 8], [66, 34, 9], [-60, -30, 8]],
+    trees: { n: 46, palm: 0, pine: 0.75, groves: [[-96, 40, 12, 14], [-92, -40, 16, 22], [-8, -84, 24, 34], [56, -66, 13, 18], [106, -30, 12, 14], [80, 74, 22, 30], [-60, 92, 16, 20], [30, 34, 7, 7], [-52, -30, 9, 9], [18, -14, 6, 5], [100, -96, 16, 18], [-112, -90, 18, 18], [4, 100, 14, 16], [66, 0, 6, 6]] },
+    // The way out: stops with four covered spots each, and what is waiting along the way.
+    push: {
+      limit: 350, stops: [
+        { x: -86, z: 72, a: 0.5, name: 'TRUCK', min: 14 }, { x: -44.6, z: 39, a: 1.77, name: 'FARMHOUSE', say: 'at_house', min: 32 }, { x: -16, z: 18.8, a: 0.1, name: 'WORKSHOPS', say: 'at_shops', min: 34 }, { x: 21.5, z: 1, a: 1.57, name: 'SILOS', say: 'at_mill', min: 36 }, { x: 39.5, z: -28, a: 0.95, name: 'GREENHOUSES', say: 'at_green', min: 32 }, { x: 84, z: -68, a: 0.35, name: 'BARN' }],
+      // when: stop number, + 0.5 means on leaving it. t: seconds after that. from: a point in the woods, or b: building number the men are hiding in.
+      waves: [
+        { when: 0, t: 2, foot: 5, from: [-96, 40], say: 'amb_trees' }, { when: 0.5, t: 3, foot: 5, from: [-60, 90] },
+        { when: 1, t: 1, foot: 8, from: [-90, -36], say: 'amb_trees' }, { when: 1, t: 9, foot: 5, b: 3, say: 'amb_cellar' }, { when: 1, t: 12, truck: 1, road: 1, say: 'wave_truck' }, { when: 1.5, t: 2, foot: 5, from: [30, 34], say: 'amb_trees' },
+        { when: 1, t: 20, foot: 8, from: [-60, 90] }, { when: 1, t: 22, foot: 5, from: [-8, -84], rocket: 1 },
+        { when: 2, t: 2, foot: 9, from: [-8, -84] }, { when: 2, t: 19, foot: 8, from: [30, 34], say: 'amb_trees' }, { when: 2, t: 22, tech: 1, road: 1, say: 'wave_tech' }, { when: 2, t: 5, chop: 1, at: [-44, -6], say: 'chop_in' }, { when: 2, t: 13, garr: 3 }, { when: 2.5, t: 1, foot: 6, b: 5, say: 'amb_barn' },
+        { when: 3, t: 1, foot: 9, from: [80, 70], say: 'amb_trees' }, { when: 3, t: 5, tech: 1, road: 2, say: 'wave_tech' }, { when: 3, t: 11, truck: 1, road: 3 }, { when: 3, t: 15, foot: 5, from: [-8, -84], rocket: 1 }, { when: 3.5, t: 0, apc: 1, road: 4, say: 'armor' }, { when: 3.5, t: 3, foot: 6, from: [66, 0] },
+        { when: 3, t: 21, foot: 8, from: [66, 0] }, { when: 3, t: 24, chop: 1, at: [6, -46], say: 'chop_in' },
+        { when: 4, t: 1, foot: 9, from: [104, -30], say: 'amb_trees' }, { when: 4, t: 4, chop: 1, at: [72, 6], say: 'chop_in' }, { when: 4, t: 10, tech: 1, road: 4 }, { when: 4, t: 12, foot: 6, b: 22, say: 'amb_barn' },
+        { when: 4, t: 18, apc: 1, road: 3, say: 'armor' }, { when: 4, t: 20, foot: 9, from: [56, -66] },
+        { when: 4.5, t: 0, foot: 10, from: [56, -66], say: 'last_run' }, { when: 4.5, t: 2, chop: 1, at: [66, -78] }, { when: 4.5, t: 4, foot: 6, from: [100, -96], rocket: 1 }],
+    },
+    env: { night: true, rain: 0.55, mist: 0.8, view: 1 },
+  };
+}
+
 export const MAPS = {
+  farm: { name: 'COLD FARM', sub: 'Escort, night', text: 'Four men, on foot, under six minutes. Clear the way from their dead truck to the far barn.', make: farm },
   village: { name: 'VILLAGE', sub: 'Clear evening', text: 'Copper Two is trapped in a village house. Hold until the helicopter gets them out.', make: village },
   river: { name: 'RIVER FARM', sub: 'Night, rain', text: 'Copper Two is stuck in a farmhouse. Attackers from the north have to cross two causeways.', make: river },
   depot: { name: 'FUEL DEPOT', sub: 'Dust storm', text: 'Copper Two is holed up in the depot office. Fuel tanks blow when you hit them.', make: depot },

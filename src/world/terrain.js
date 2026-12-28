@@ -7,7 +7,7 @@ import { fbm, vnoise, smooth, clamp, hash2 } from '../engine/util.js';
 const S = CFG.mapSize, N = 192, V = N + 1, CELL = S / N, HALF = S / 2;
 const D = 480, DPX = D / S; // damage map
 
-export const WATER = -0.75; let noiseShared;
+export const WATER = -0.75; let noiseShared; export const noiseTexture = () => noiseShared;
 
 export class Terrain {
   constructor(scene, physics, layout) {
@@ -16,8 +16,8 @@ export class Terrain {
     for (let z = 0; z < V; z++) for (let x = 0; x < V; x++) this.H[z * V + x] = this.relief(x * CELL - HALF, z * CELL - HALF);
     this.base.set(this.H);
 
-    this.dmg = new Uint8Array(D * D * 2);
-    this.dmgTex = new THREE.DataTexture(this.dmg, D, D, THREE.RGFormat); this.dmgTex.magFilter = this.dmgTex.minFilter = THREE.LinearFilter;
+    this.dmg = new Uint8Array(D * D * 4);
+    this.dmgTex = new THREE.DataTexture(this.dmg, D, D, THREE.RGBAFormat); this.dmgTex.magFilter = this.dmgTex.minFilter = THREE.LinearFilter;
     this.dmgTex.unpackAlignment = 1; this.dmgTex.needsUpdate = true;
     this.hot = 0; this.coolT = 0;
 
@@ -101,12 +101,16 @@ export class Terrain {
       fragmentPars: 'varying vec3 vW; uniform sampler2D tNoise, tDmg;\n',
       fragment: `
         vec4 n1 = texture2D(tNoise, vW.xz * 0.021), n2 = texture2D(tNoise, vW.xz * 0.16);
-        float det = 0.62 + 0.42 * n1.r + 0.34 * n2.g * (0.6 + n1.b);
+float det = 0.62 + 0.42 * n1.r + 0.34 * n2.g * (0.6 + n1.b);
+        ${damage ? 'vec4 n3 = texture2D(tNoise, vW.xz * 0.61); det *= 0.8 + 0.4 * n3.g; ' : ''}
         diffuseColor.rgb *= det;
-        heat = 0.09 + diffuseColor.g * 0.52 + (n1.r - 0.5) * 0.09;
-        ${damage ? `vec2 dm = texture2D(tDmg, vW.xz / ${S.toFixed(1)} + 0.5).rg;
-        float sc = clamp(dm.r * 1.5 + (n2.g - 0.5) * 0.9 * smoothstep(0.02, 0.3, dm.r), 0.0, 1.0);
+        heat = -0.045 + sqrt(diffuseColor.g) * 0.78 + (n1.r - 0.5) * 0.10 + (n2.r - 0.5) * 0.07;
+        float pud = uWet * smoothstep(0.55, 0.66, n1.b * 0.75 + n2.r * 0.25) * (0.7 + 0.3 * n2.g); // standing water
+        diffuseColor.rgb *= 1.0 - uWet * 0.28; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.19, 0.23) * (0.75 + 0.5 * texture2D(tNoise, vW.xz * 0.23 + uTime * 0.19).g), pud * 0.8); heat -= pud * 0.045;
+        ${damage ? `vec4 dm = texture2D(tDmg, vW.xz / ${S.toFixed(1)} + 0.5);
+        float sc = clamp(dm.r * 1.5 + (n2.g - 0.5) * 0.9 * smoothstep(0.02, 0.3, dm.r), 0.0, 1.0), bl = smoothstep(0.30, 0.46, dm.b + (n3.r - 0.5) * 0.7 * smoothstep(0.0, 0.12, dm.b));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.030, 0.026) * (0.6 + n2.g), sc * 0.88);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.006, 0.005) * (0.6 + n3.g * 0.8), bl * 0.9);
         heat += dm.g * (0.7 + n2.g * 0.9) + sc * 0.03;` : ''}` } });
   }
 
@@ -163,14 +167,20 @@ export class Terrain {
     this.physDirty = true;
   }
 
-  scorch(x, z, r, amount, heat) {
-    const cx = (x + HALF) * DPX, cz = (z + HALF) * DPX, R = r * DPX, d = this.dmg;
-    for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(D - 1, cz + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(D - 1, cx + R); i++) {
-      const t = 1 - Math.hypot(i - cx, j - cz) / R; if (t <= 0) continue; const ang = Math.atan2(j - cz, i - cx), ray = 0.6 + 0.4 * vnoise(ang * 3 + x, x + z), k = (j * D + i) * 2;
-      d[k] = Math.min(235, d[k] + 255 * amount * Math.min(1, t * 1.7) * ray); d[k + 1] = Math.min(255, d[k + 1] + 255 * heat * t * t);
+  splat(x, z, r, ch, amount, heat, keep = 235) { // stamp a ragged blot into one channel (0 scorch, 2 blood) plus heat, and upload only those rows
+    const cx = (x + HALF) * DPX, cz = (z + HALF) * DPX, R = Math.max(0.8, r * DPX), d = this.dmg, j0 = Math.max(0, Math.floor(cz - R)), j1 = Math.min(D - 1, Math.floor(cz + R)), i0 = Math.max(0, Math.floor(cx - R)), i1 = Math.min(D - 1, Math.floor(cx + R)); if (j1 < j0 || i1 < i0) return;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const t = 1 - Math.hypot(i - cx, j - cz) / R; if (t <= 0) continue; const ang = Math.atan2(j - cz, i - cx), ray = 0.6 + 0.4 * vnoise(ang * 3 + x, x + z), k = (j * D + i) * 4;
+      d[k + ch] = Math.min(keep, d[k + ch] + 255 * amount * Math.min(1, t * 1.7) * ray); d[k + 1] = Math.min(255, d[k + 1] + 255 * heat * t * t);
     }
-    if (heat > 0) this.hot = 12; this.dmgTex.needsUpdate = true;
+    if (heat > 0) this.hot = 12; this.touch(j0, j1, i0, i1);
   }
+  touch(j0, j1, i0 = 0, i1 = D - 1) { const q = this.dirtyBox ||= { j0: 1e9, j1: -1, i0: 1e9, i1: -1 }; q.j0 = Math.min(q.j0, j0); q.j1 = Math.max(q.j1, j1); q.i0 = Math.min(q.i0, i0); q.i1 = Math.max(q.i1, i1); }
+  flush() { // three.js uploads one row per range
+    const q = this.dirtyBox; if (!q || q.j1 < 0) return; if (q.j1 - q.j0 < 40) for (let j = q.j0; j <= q.j1; j++) this.dmgTex.addUpdateRange((j * D + q.i0) * 4, (q.i1 - q.i0 + 1) * 4); else this.dmgTex.clearUpdateRanges(); this.dmgTex.needsUpdate = true; q.j0 = q.i0 = 1e9; q.j1 = q.i1 = -1;
+  }
+  scorch(x, z, r, amount, heat) { this.splat(x, z, r, 0, amount, heat); }
+  stain(x, z, r) { this.splat(x, z, r, 2, 0.75, 0.55, 250); }
 
   syncPhysics() {
     const w = this.physics.world, rh = new Float32Array(V * V);
@@ -183,13 +193,14 @@ export class Terrain {
   update(dt) {
     this.physT = (this.physT || 0) + dt; if (this.physDirty && this.physT > 0.15) this.syncPhysics();
     if (this.hot > 0 && (this.coolT += dt) > 0.33) { // hot craters fade in thermal
-      this.coolT = 0; this.hot -= 0.33; const d = this.dmg; for (let i = 1; i < d.length; i += 2) if (d[i]) d[i] = d[i] > 6 ? (d[i] * 0.955) | 0 : 0; this.dmgTex.needsUpdate = true;
-      if (this.hot <= 0) this.hot = d.some((v, i) => i & 1 && v) ? 4 : 0;
+      this.coolT = 0; this.hot -= 0.33; const d = this.dmg; let any = 0; for (let i = 1; i < d.length; i += 4) if (d[i]) { d[i] = d[i] > 6 ? (d[i] * 0.955) | 0 : 0; any = 1; } this.touch(0, D - 1);
+      if (this.hot <= 0) this.hot = any ? 4 : 0;
     }
+    this.flush();
   }
 
   reset() {
-    this.H.set(this.base); this.dmg.fill(0); this.dmgTex.needsUpdate = true; const p = this.geo.attributes.position;
+    this.H.set(this.base); this.dmg.fill(0); this.touch(0, D - 1); this.flush(); const p = this.geo.attributes.position;
     for (let i = 0; i < V * V; i++) p.array[i * 3 + 1] = this.H[i]; p.clearUpdateRanges(); p.needsUpdate = true; this.normals(0, 0, N, N); this.geo.attributes.normal.clearUpdateRanges(); this.geo.attributes.normal.needsUpdate = true; this.syncPhysics();
   }
 }

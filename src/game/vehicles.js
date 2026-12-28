@@ -15,13 +15,17 @@ const pickup = () => mergeGeometries([tinted(box(1.9, 0.55, 4.9, 0, 0.75, 0), 12
   wheel(-0.86, 1.55, 0.42), wheel(0.86, 1.55, 0.42), wheel(-0.86, -1.5, 0.42), wheel(0.86, -1.5, 0.42)]);
 const truck = () => mergeGeometries([tinted(box(2.2, 0.4, 7, 0, 0.95, 0), 58, 60, 50, 0.4), tinted(box(2.2, 1.35, 1.5, 0, 1.75, 1.75), 86, 90, 68, 0.52), tinted(box(1.9, 0.8, 1.2, 0, 1.45, 2.95), 86, 90, 68, 1.0), tinted(box(2.0, 0.5, 1.56, 0, 2.05, 1.76), 32, 38, 42, 0.44), tinted(box(2.36, 1.75, 4.2, 0, 2.05, -1.35), 104, 100, 78, 0.55), tinted(box(2.1, 0.2, 4.0, 0, 3.0, -1.35), 112, 108, 84, 0.42),
   ...[2.6, -1.3, -2.6].flatMap((z) => [wheel(-0.95, z, 0.52), wheel(0.95, z, 0.52)])]);
-const KIND = { tech: { hp: 250, hx: 1, hy: 0.75, hz: 2.45, cy: 1.0, speed: 13, stop: 38 }, truck: { hp: 380, hx: 1.15, hy: 1.2, hz: 3.5, cy: 1.65, speed: 10.5, stop: 30, load: 6 } };
+// Eight wheels, sloped nose, small turret. Shrugs off everything but the 105.
+const apc = () => { const slab = (w, h, d, x, y, z, k, heat) => { const g = new THREE.BoxGeometry(w, h, d), a = g.attributes.position; for (let i = 0; i < a.count; i++) { if (a.getY(i) > 0) a.setX(i, a.getX(i) * 0.78); if (a.getZ(i) > 0) a.setY(i, a.getY(i) * k); } g.translate(x, y, z); g.computeVertexNormals(); return tinted(g, 78, 84, 70, heat); };
+  return mergeGeometries([slab(2.7, 1.25, 4.6, 0, 1.55, -1.1, 1, 0.42), slab(2.7, 1.25, 2.3, 0, 1.55, 2.35, 0.55, 0.46), tinted(box(2.1, 0.1, 1.5, 0.1, 2.22, -2.4), 66, 70, 60, 1.05), tinted(box(2.72, 0.5, 6.4, 0, 1.0, 0), 62, 66, 56, 0.4), tinted(new THREE.CylinderGeometry(0.62, 0.8, 0.6, 8).translate(0, 2.45, 0.2), 74, 80, 66, 0.44), tinted(box(0.14, 0.14, 2.3, 0, 2.5, 1.7), 34, 34, 34, 0.8), ...[2.5, 0.95, -0.95, -2.5].flatMap((z) => [wheel(-1.2, z, 0.56), wheel(1.2, z, 0.56)])]); };
+const ARMOR = { g25: 0.03, g40: 0.24, rocket: 0.2, g105: 1 };
+const KIND = { apc: { hp: 700, hx: 1.35, hy: 0.95, hz: 3.4, cy: 1.4, speed: 7.5, stop: 34, power: 3.2, armor: true, muzzle: 1.3 }, tech: { hp: 250, hx: 1, hy: 0.75, hz: 2.45, cy: 1.0, speed: 13, stop: 38 }, truck: { hp: 380, hx: 1.15, hy: 1.2, hz: 3.5, cy: 1.65, speed: 10.5, stop: 30, load: 6 } };
 
 export class Vehicles {
   constructor(G) {
-    this.G = G; this.mesh = {}; for (const [k, geo] of [['tech', pickup()], ['truck', truck()]]) { const m = this.mesh[k] = new THREE.InstancedMesh(geo, lambert({ vertexColors: true }, { attr: true }), CAP); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, K.setScalar(1)); G.scene.add(m); } this.list = []; this.reset();
+    this.G = G; this.mesh = {}; for (const [k, geo] of [['tech', pickup()], ['truck', truck()], ['apc', apc()]]) { const m = this.mesh[k] = new THREE.InstancedMesh(geo, lambert({ vertexColors: true }, { attr: true }), CAP); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, K.setScalar(1)); G.scene.add(m); } this.list = []; this.reset();
   }
-  reset() { for (const v of this.list) if (v.body) this.G.physics.world.removeRigidBody(v.body); this.list.length = 0; this.free = { tech: [...Array(CAP).keys()], truck: [...Array(CAP).keys()] }; m4.makeScale(0, 0, 0).setPosition(0, -60, 0); for (const k in this.mesh) { for (let i = 0; i < CAP; i++) this.mesh[k].setMatrixAt(i, m4); this.mesh[k].instanceMatrix.needsUpdate = true; } }
+  reset() { for (const v of this.list) if (v.body) this.G.physics.world.removeRigidBody(v.body); this.list.length = 0; this.free = { tech: [...Array(CAP).keys()], truck: [...Array(CAP).keys()], apc: [...Array(CAP).keys()] }; m4.makeScale(0, 0, 0).setPosition(0, -60, 0); for (const k in this.mesh) { for (let i = 0; i < CAP; i++) this.mesh[k].setMatrixAt(i, m4); this.mesh[k].instanceMatrix.needsUpdate = true; } }
   alive() { let n = 0; for (const v of this.list) if (!v.dead) n++; return n; }
 
   spawn(kind, path) {
@@ -43,16 +47,18 @@ export class Vehicles {
       if (v.dead) {
         if (v.body) { const t = G.physics.keepAbove(v.body, G.terrain, v.k.hy * 0.9), o = v.body.rotation(); q.set(o.x, o.y, o.z, o.w); v.x = t.x; v.y = t.y; v.z = t.z; m4.compose(v3.set(t.x, t.y, t.z), q, ONE); m4.multiply(R.makeTranslation(0, -v.k.cy, 0)); mesh.setMatrixAt(v.slot, m4); if (v.age > 3 && v.body.isSleeping()) { G.physics.world.removeRigidBody(v.body); v.body = null; } }
       } else {
-        const dist = Math.hypot(v.x - H.x, v.z - H.z) - H.R * 0.6; let ahead = false; for (const o of this.list) if (o !== v) { const ax = o.x - v.x, az = o.z - v.z, f = ax * Math.sin(v.yaw) + az * Math.cos(v.yaw); if (f > 0 && f < 11 && Math.abs(ax * Math.cos(v.yaw) - az * Math.sin(v.yaw)) < 2.3) ahead = o; }
+        const dist = Math.hypot(v.x - H.x, v.z - H.z) - H.R * 0.6; let ahead = null; for (const o of this.list) if (o !== v) { const ax = o.x - v.x, az = o.z - v.z, f = ax * Math.sin(v.yaw) + az * Math.cos(v.yaw); if (f > 0 && f < 11 && Math.abs(ax * Math.cos(v.yaw) - az * Math.sin(v.yaw)) < 2.3) ahead = o; }
         if (v.st === 'drive') { const go = dist > v.stop && !v.end && !ahead; v.sp += clamp((go ? v.k.speed : 0) - v.sp, -dt * 11, dt * 5); v.d += v.sp * dt; if (!go && v.sp < 0.4) { if (ahead && !ahead.dead && dist > v.stop) v.t += dt; else v.t += dt * 4; if (v.t > 1.6) { v.st = 'stopped'; v.t = 0.4; if (v.load) G.bus.emit('dismount', v); } } else v.t = 0; }
-        this.along(v); let dy = ((v.want - v.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; v.yaw += dy * Math.min(1, dt * 3.5); const s = Math.sin(v.yaw), c = Math.cos(v.yaw), h = (f, r) => G.terrain.height(v.x + s * f + c * r, v.z + c * f - s * r), f = h(v.k.hz, 0), b = h(-v.k.hz, 0), l = h(0, -1), r = h(0, 1); v.y = (f + b) / 2 + Math.sin(v.age * 21) * 0.012 * v.sp / 10; v.pitch = -Math.atan2(f - b, v.k.hz * 2); v.roll = Math.atan2(r - l, 2);
+        this.along(v); let dy = ((v.want - v.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; v.yaw += dy * Math.min(1, dt * 3.5); const s = Math.sin(v.yaw), c = Math.cos(v.yaw), h = (f, r) => G.terrain.height(v.x + s * f + c * r, v.z + c * f - s * r), f = h(v.k.hz, 0), b = h(-v.k.hz, 0), l = h(0, -1), r = h(0, 1); v.y = (f + b) / 2 + Math.sin(v.age * 21) * 0.012 * v.sp / 10; v.nose = (v.nose || 0) + (clamp((v.sp - (v.sp0 ?? v.sp)) / Math.max(dt, 1e-3), -9, 5) * -0.009 - (v.nose || 0)) * Math.min(1, dt * 5); v.sp0 = v.sp; v.pitch = -Math.atan2(f - b, v.k.hz * 2) + v.nose; v.roll = Math.atan2(r - l, 2) + clamp(dy * v.sp * 0.012, -0.07, 0.07);
         q.setFromEuler(e.set(v.pitch, v.yaw, v.roll, 'YXZ')); m4.compose(v3.set(v.x, v.y, v.z), q, ONE); mesh.setMatrixAt(v.slot, m4);
-        if (v.sp > 3 && (v.dust = (v.dust || 0) - dt) <= 0) { v.dust = 0.13 / G.fx.mul; G.fx.emit(v.x - s * v.k.hz, v.y + 0.3, v.z - c * v.k.hz, rsym(1), rand(0.4, 1.2), rsym(1), { life: rand(1.6, 2.8), size: 0.8, grow: rand(2.6, 4), r: 0.44, g: 0.38, b: 0.3, a: 0.26, drag: 1, heat: 0.27 }); }
+        if (G.map.env?.night && (v.st === 'drive' || v.age < 60)) for (const r of [-0.7, 0.7]) G.fx.sprite(v.x + s * (v.k.hz + 0.1) + c * r, v.y + 0.95, v.z + c * (v.k.hz + 0.1) - s * r, 0.55, 5, 4.4, 3.2, 0.9, 0, 0, 0, 0, 0.6); // headlights
+        if (v.sp > 3 && (v.dust = (v.dust || 0) - dt) <= 0) { v.dust = 0.13 / G.fx.mul; G.fx.emit(v.x - s * v.k.hz, v.y + 0.3, v.z - c * v.k.hz, rsym(1), rand(0.4, 1.2), rsym(1), { life: rand(1.6, 2.8), size: 0.8, grow: rand(2.6, 4), r: 0.44, g: 0.38, b: 0.3, a: G.map.env?.rain ? 0.09 : 0.26, drag: 1, heat: 0.27 }); }
         if (v.st === 'stopped') {
           if (v.load && (v.t -= dt) <= 0) { v.t = 0.42; v.load--; const o = G.soldiers.spawn(SIDE.ENEMY, v.x - s * (v.k.hz + 1) + rsym(0.7), v.z - c * (v.k.hz + 1) + rsym(0.7), { yaw: v.yaw + Math.PI + rsym(0.6), speed: G.mission.speed }); if (!o) v.load++; }
-          if (v.kind === 'tech' && (v.burst -= dt) <= 0) { v.burst = rand(1.7, 2.8); v.rounds = 7; v.gap = 0; G.mission.incoming(v, 2.3); }
+          if (v.kind !== 'truck' && (v.burst -= dt) <= 0) { v.burst = rand(1.7, 2.8); v.rounds = 7; v.gap = 0; G.mission.incoming(v, v.k.power || 2.3); }
+          if (v.kind !== 'truck' && !v.end && dist > v.stop + 16) { v.st = 'drive'; v.t = 0; } // the target has moved on
         }
-        if (v.kind === 'tech' && v.rounds > 0) { v.pose = 0; const y0 = v.y; v.y += 0.6; G.soldiers.shoot(v, dt, H.x + rsym(3), H.y + rand(1, H.h), H.z + rsym(3)); v.y = y0; }
+        if (v.kind !== 'truck' && v.rounds > 0) { v.pose = 0; const y0 = v.y; v.y += v.k.muzzle || 0.6; G.soldiers.shoot(v, dt, H.x + rsym(3), H.y + rand(1, H.h), H.z + rsym(3)); v.y = y0; }
       }
       mesh.instanceMatrix.needsUpdate = true;
     }
@@ -66,7 +72,7 @@ export class Vehicles {
   blast(x, y, z, g, blast, mul, res, hit) {
     for (const v of this.list) {
       const cy = v.dead ? v.y : v.y + v.k.cy, dx = v.x - x, dy = cy - y, dz = v.z - z, d = Math.max(0, Math.hypot(dx, dy, dz) - v.k.hx); if (d > blast) continue; const near = 1 - d / blast;
-      if (!v.dead) { v.hp -= hit.vehicle === v ? g.damage * 1.25 : g.damage * near * near; if (v.hp <= 0) { this.destroy(v, x, y, z, g, near); res.vehicles++; res.kills += v.crew || 0; } }
+      if (!v.dead) { v.hp -= (hit.vehicle === v ? g.damage * 1.25 : g.damage * near * near) * (v.k.armor ? ARMOR[g.id] ?? 1 : 1); if (v.k.armor && v.hp > 0 && hit.vehicle === v && res.owner === 'player') res.bounce = true; if (v.hp <= 0) { this.destroy(v, x, y, z, g, near); res.vehicles++; res.kills += v.crew || 0; } }
       else if (v.body || near > 0.45) { if (g.id !== 'g25') { this.body(v); const m = v.body.mass(), f = g.push * near * 0.6 * m, l = Math.hypot(dx, dz) + 0.5; v.body.applyImpulse({ x: dx / l * f, y: f * 0.8, z: dz / l * f }, true); v.body.applyTorqueImpulse({ x: rsym(f * 1.4), y: rsym(f * 0.5), z: rsym(f * 1.4) }, true); v.age = 0; } }
     }
   }

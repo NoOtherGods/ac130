@@ -12,7 +12,7 @@ export class Audio {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint: 'interactive' }); c.resume();
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9; const comp = c.createDynamicsCompressor(); comp.threshold.value = -13; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22; this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.connect(this.master); this.voice = c.createGain(); this.voice.gain.value = 1.25; this.voice.connect(this.master);
-    this.synth(); this.loop('engine', 0.2); this.rot = this.loop('rotor', 0);
+    this.synth(); this.loop('engine', 0.34); this.rot = this.loop('rotor', 0); this.buzz = this.loop('buzz', 0);
     // Valley echo: two seconds of darkening noise. Explosions and the big gun are sent through it.
     const n = (c.sampleRate * 2.6) | 0, ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; lp += (Math.random() * 2 - 1 - lp) * (0.04 + 0.4 * Math.exp(-t * 3)); d[i] = lp * Math.exp(-t * 2.1) * Math.min(1, t * 60) + (Math.abs(t - 0.31 - ch * 0.05) < 0.02 || Math.abs(t - 0.67 + ch * 0.06) < 0.03 ? lp * 1.2 : 0); } }
     this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.9; this.verb.connect(vg); vg.connect(this.sfx);
@@ -49,6 +49,8 @@ export class Audio {
     this.make('static', 1.6, (d, sr, n) => { let a = 0, b = 0, g = 0.5; for (let i = 0; i < n; i++) { if (i % 900 === 0) g = rand(0.25, 1); const w = N(); a += (w - a) * 0.42; b += (a - b) * 0.06; d[i] = (a - b) * g * 0.6; } });
     this.make('squelch', 0.13, (d, sr, n) => { let a = 0; for (let i = 0; i < n; i++) { const w = N(); a += (w - a) * 0.5; d[i] = a * 0.8 * (1 - i / n) ** 0.5 * (i / n < 0.12 ? 0.3 : 1); } });
     // Four-engine turboprop drone. Whole cycles per loop so it never clicks.
+    // The small gun fires 25 a second, too fast for separate sounds: one loop, switched on while rounds leave.
+    this.make('buzz', 0.4, (d, sr, n) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const t = (i / sr) % 0.04, k = (i / sr / 0.04) | 0, w = N(); a += (w - a) * 0.34; b += (a - b) * 0.05; d[i] = Math.tanh(((a - b) * 2.6 + Math.sin(t * 6.283 * 95) * 0.9) * Math.exp(-t * 62) * (0.85 + 0.15 * Math.sin(k * 2.3)) * 1.5) * 0.8 * Math.min(1, t * 2500 + 0.2, (n - i) / 40); } });
     this.make('rotor', 1, (d, sr, n) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const t = i / sr, p = (t * 12) % 1, w = N(); a += (w - a) * 0.12; b += (a - b) * 0.03; d[i] = Math.tanh((a - b) * 5 * Math.exp(-p * 5) + Math.sin(p * 6.283 * 5) * Math.exp(-p * 7) * 0.8 + (a - b) * 0.8) * 0.7 * Math.min(1, i / 60, (n - i) / 60); } });
     this.make('jet', 6, (d, sr, n) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const t = i / sr, e = Math.exp(-(((t - 3.9) / (t < 3.9 ? 1.1 : 0.7)) ** 2)), k = 0.03 + 0.3 * e; a += (N() - a) * k; b += (a - b) * 0.02; d[i] = Math.tanh((a - b) * 6 * e) * 0.9; } });
     this.make('engine', 4, (d, sr, n) => {
@@ -73,13 +75,13 @@ export class Audio {
   attach(G) {
     G.view.onBolt = () => G.playing && this.play('e105', { gain: 0.5, rate: 0.55, cut: 420, delay: rand(0.5, 2.2), wet: 0.6, pan: rand(-0.6, 0.6) }); G.bus.on('strike', () => this.play('jet', { gain: 0.9 }));
     const zoomGain = () => [0.8, 0.95, 1.1][G.plane.zoom];
-    G.bus.on('fire', ({ id }) => { this.play(id === 'g25' ? 's25' : id === 'g40' ? 's40' : 's105', { gain: id === 'g25' ? 0.5 : id === 'g40' ? 0.9 : 1.35, wet: id === 'g105' ? 0.5 : id === 'g40' ? 0.2 : 0, rate: rand(0.95, 1.05) }); if (id === 'g105') this.play('clunk', { gain: 0.5, delay: 0.9 }); })
+    G.bus.on('fire', ({ id }) => { if (id === 'g25') { if (this.buzz) { const g = this.buzz.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.62, t); g.setTargetAtTime(0, t + 0.075, 0.03); } return; } this.play(id === 'g25' ? 's25' : id === 'g40' ? 's40' : 's105', { gain: id === 'g25' ? 0.5 : id === 'g40' ? 0.9 : 1.35, wet: id === 'g105' ? 0.5 : id === 'g40' ? 0.2 : 0, rate: rand(0.95, 1.05) }); if (id === 'g105') this.play('clunk', { gain: 0.5, delay: 0.9 }); })
       .on('blast', (b) => {
-        if (b.id === 'g25') { const t = this.ctx?.currentTime || 0; if (t - this.lastSmall > 0.055) { this.lastSmall = t; this.world('e25', b, G, { gain: 0.6 * zoomGain(), wet: 0.12 }); } }
-        else this.world(b.id === 'g105' ? 'e105' : 'e40', b, G, { gain: (b.id === 'g105' ? 1.6 : 1.0) * zoomGain(), wet: b.id === 'g105' ? 0.75 : 0.4, rate: b.id === 'rocket' ? 1.25 : 1 });
-        if (b.voxels > 40) this.world('fall', b, G, { gain: Math.min(0.8, 0.25 + b.voxels / 500), delay: 0.25 });
+        if (b.id === 'g25') { const t = this.ctx?.currentTime || 0; if (t - this.lastSmall > 0.085) { this.lastSmall = t; this.world('e25', b, G, { gain: 0.42 * zoomGain(), cut: 1500 }); } }
+        else this.world(b.id === 'g105' ? 'e105' : 'e40', b, G, { gain: (b.id === 'g105' ? 1.9 : 1.25) * zoomGain(), cut: b.id === 'g105' ? 620 : 950, wet: b.id === 'g105' ? 0.8 : 0.4, rate: b.id === 'rocket' ? 1.25 : 1 });
+        if (b.voxels > 40) this.world('fall', b, G, { cut: 1300, gain: Math.min(0.8, 0.25 + b.voxels / 500), delay: 0.25 });
       })
-      .on('collapse', (c) => { if (c.voxels > 12) this.world('fall', c, G, { gain: Math.min(1, 0.3 + c.voxels / 400), rate: c.voxels > 200 ? 0.75 : 1 }); })
+      .on('collapse', (c) => { if (c.voxels > 12) this.world('fall', c, G, { cut: 1300, gain: Math.min(1, 0.3 + c.voxels / 400), rate: c.voxels > 200 ? 0.75 : 1 }); })
       .on('reloaded', (id) => { if (id !== 'g25' || G.weapons.cur === id) this.play('clunk', { gain: id === 'g105' ? 0.6 : 0.3, rate: id === 'g105' ? 0.8 : 1.3 }); })
       .on('gun', () => this.play('servo', { gain: 0.8 })).on('dry', () => this.play('click', { gain: 0.6, rate: 0.6 })).on('ui', () => this.play('click', { gain: 0.5 })).on('alarm', () => this.play('beep', { gain: 0.8 }));
   }

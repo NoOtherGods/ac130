@@ -50,7 +50,7 @@ export class Weapons {
   }
   trace(b, nx, ny, nz) {
     const G = this.G; let best = G.structures.raycast(b.x, b.y, b.z, nx, ny, nz); if (best) best.kind = 'building';
-    const L = Math.hypot(nx - b.x, ny - b.y, nz - b.z), v = G.vehicles?.raycast(b.x, b.y, b.z, b.dx, b.dy, b.dz, best ? best.t : L); if (v) best = v;
+    const L = Math.hypot(nx - b.x, ny - b.y, nz - b.z), v = G.vehicles?.raycast(b.x, b.y, b.z, b.dx, b.dy, b.dz, best ? best.t : L); if (v) best = v; const c = G.choppers?.raycast(b.x, b.y, b.z, b.dx, b.dy, b.dz, best ? best.t : L); if (c) best = c;
     if (best) return best; const steps = Math.ceil(L / 1.5);
     for (let i = 1; i <= steps; i++) { const k = (i / steps) * L, x = b.x + b.dx * k, y = b.y + b.dy * k, z = b.z + b.dz * k, h = G.terrain.height(x, z); if (y <= h) return { x, y: h, z, t: k, kind: 'ground' }; }
     return null;

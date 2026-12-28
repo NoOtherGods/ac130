@@ -18,7 +18,9 @@ A 3D gunship game for iPhone Safari. Three.js + Rapier, no server.
 - `src/world` terrain, voxel buildings, debris, props, navigation, the map
 - `src/game` plane, guns, blasts, soldiers, vehicles, mission, radio, HUD
 
-Maps are plain data in `src/world/maps.js` (buildings, roads, spawn points, landing zone, weather); `G.loadMap(id)` swaps them. Upgrades live in `UPGRADES` in `src/game/mission.js`, the helicopter in `src/game/helicopter.js`.
+Maps are plain data in `src/world/maps.js` (buildings, roads, spawn points, landing zone, weather); `G.loadMap(id)` swaps them. Upgrades live in `UPGRADES` in `src/game/mission.js`, the rescue helicopter in `src/game/helicopter.js`, enemy ones in `src/game/choppers.js`.
+
+The Cold Farm is an escort mission: its `push` block in `maps.js` lists the stops, the time limit and every ambush, and `src/game/escort.js` runs it.
 
 Room left for later builds: everything that happens is announced on `G.bus` (replays, objectives and scoring can listen); `Combat.detonate` takes an owner, so any side can shoot; `SIDE.CIVILIAN` is reserved in `soldiers.js`; `Mission` holds all the rules, so new mission types replace that one file; `G.timeScale` slows the world for replays.
 

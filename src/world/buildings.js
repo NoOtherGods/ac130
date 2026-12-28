@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lambert } from '../engine/sensor.js';
 import { RAPIER, GRP } from '../engine/physics.js';
 import { hash3, clamp, rand } from '../engine/util.js';
+import { noiseTexture } from './terrain.js';
 
 export const VS = 0.5; // voxel edge, metres
 
@@ -17,7 +18,22 @@ export const MATS = [null,
   { c: [120, 104, 82], t: 1.0, h: 0.32 },   // 8 trim
   { c: [128, 122, 112], t: 1.9, h: 0.33 },  // 9 column
   { c: [158, 156, 150], t: 0.95, h: 0.36 }, // 10 painted steel
+  { c: [86, 72, 66], t: 0.9, h: 0.25 },     // 11 pitched roof
+  { c: [118, 106, 92], t: 0.8, h: 0.30 },   // 12 weatherboard
+  { c: [122, 140, 142], t: 0.35, h: 0.40 }, // 13 greenhouse glass
 ];
+// Patterns painted per material in the shader: planks, tiles, corrugation, panes. They fade out before they can shimmer.
+const SKIN = { key: 'skin', vertexPars: 'varying vec3 vL, vNl; varying float vMat;\n', vertex: 'vL = position; vNl = normal; vMat = aHeat.z;', fragmentPars: 'varying vec3 vL, vNl; varying float vMat; uniform sampler2D tNoise;\n', fragment: `
+  { float m = floor(vMat * 17.0 + 0.5); vec3 an = abs(vNl); vec2 st = an.y > 0.4 ? vL.xz : an.x > 0.5 ? vL.zy : vL.xy; vec4 nz = texture2D(tNoise, st * 0.09), nf = texture2D(tNoise, st * 0.42);
+    float d = 0.80 + 0.30 * nz.r + 0.16 * (nf.g - 0.3), k = 0.0, fr = 0.0;
+    if (m == 7.0 || m == 10.0) { k = st.x * 12.566; fr = 0.24; }                    // sheet: ribs
+    else if (m == 12.0) { k = (an.y > 0.4 ? st.x : st.y) * 20.94; fr = 0.22; }      // boards
+    else if (m == 11.0) { k = vL.y * 25.13; fr = 0.26; d *= 0.86 + 0.3 * nf.r; }     // tiles, row by row
+    else if (m == 3.0) { k = st.y * 25.13; fr = 0.14; }                             // brick courses
+    if (fr > 0.0) d *= 1.0 + fr * sin(k) * (1.0 - smoothstep(0.9, 2.6, fwidth(k)));
+    if (m == 13.0) { vec2 g = abs(fract(st) - 0.5); d *= max(g.x, g.y) > 0.44 ? 1.5 : 0.55 + 0.5 * step(0.55, texture2D(tNoise, floor(st) * 0.137).g); }
+    if (an.y < 0.4 && m < 4.0) d *= 1.0 - 0.22 * smoothstep(0.5, 0.75, texture2D(tNoise, vec2(st.x * 0.31, st.y * 0.02)).g); // rain streaks down the walls
+    diffuseColor.rgb *= d * (1.0 - uWet * (an.y > 0.4 ? 0.3 : 0.15)); heat *= 0.86 + 0.16 * d; }` };
 
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // For each face: the four corners (counter-clockwise from outside) and the two tangent axes for AO.
@@ -38,7 +54,7 @@ export class Building {
     this.R = Math.hypot(this.hx, this.hz); this.tint = spec.tint || [1, 1, 1];
     this.orig = spec.grid; this.grid = spec.grid.slice(); this.soot = new Uint8Array(this.grid.length); this.dist = new Uint8Array(this.grid.length);
     this.count = 0; for (const v of this.grid) if (v) this.count++; this.total = this.count;
-    material ??= lambert({ vertexColors: true }, { attr: true, glow: true });
+    material ??= lambert({ vertexColors: true }, { attr: true, glow: true, extra: { ...SKIN, uniforms: { tNoise: { value: noiseTexture() } } } });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), material); this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.yaw; G.scene.add(this.mesh);
     // Slabs may cantilever further than walls. Both limits start just above what the intact design needs.
@@ -91,12 +107,12 @@ export class Building {
 
   color(m, i, out) {
     const x = i % this.nx, y = ((i / this.nx) | 0) % this.ny, z = (i / this.sz) | 0, c = MATS[m].c, j = 0.88 + 0.2 * hash3(x, y, z) + 0.06 * hash3(x >> 2, y >> 2, z >> 2), s = 1 - this.soot[i] / 300;
-    const t = m === 1 || m === 3 || m === 8 || m === 10 ? this.tint : ONE, dirt = y < 2 ? 0.86 : 1;
+    const t = m === 1 || m === 3 || m === 8 || m === 10 || m === 12 ? this.tint : m === 11 ? this.spec.roofTint || ONE : ONE, dirt = y < 2 ? 0.86 : 1;
     out[0] = c[0] * j * s * t[0] * dirt; out[1] = c[1] * j * s * t[1] * dirt; out[2] = c[2] * j * s * t[2] * dirt; return out;
   }
 
   build() {
-    const { grid, nx, ny, nz, sz } = this, top = new Int16Array(nx * nz).fill(-1);
+    const { grid, nx, ny, nz, sz } = this, rg = this.spec.ridge, top = new Int16Array(nx * nz).fill(-1);
     for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) for (let y = ny - 1; y >= 0; y--) if (grid[x + y * nx + z * sz]) { top[x + z * nx] = y; break; }
     const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz ? 0 : grid[x + y * nx + z * sz]);
     const need = (this.faces = this.faces || 0) + 64; let cap = this.cap || 0;
@@ -119,7 +135,7 @@ export class Building {
           const s1 = at(ax + o[0], ay + o[1], az + o[2]) ? 1 : 0, s2 = at(ax + o2[0], ay + o2[1], az + o2[2]) ? 1 : 0, s3 = at(ax + o[0] + o2[0], ay + o[1] + o2[1], az + o[2] + o2[2]) ? 1 : 0;
           let a = s1 && s2 ? 3 : s1 + s2 + s3; if (ay === 0 && d !== 2 && C[1] === 0) a = Math.max(a, 1.5); a = 1 - a * 0.17; ao[q] = a; const k = a * glow, w = v * 4;
           b.c[w] = Math.min(255, col[0] * k); b.c[w + 1] = Math.min(255, col[1] * k); b.c[w + 2] = Math.min(255, col[2] * k); b.c[w + 3] = 255;
-          b.n[w] = D[0] * 127; b.n[w + 1] = D[1] * 127; b.n[w + 2] = D[2] * 127; b.h[w] = 235 * (MATS[m].h * (0.85 + 0.15 * a) + (this.heat?.[i] || 0)) * (d === 2 ? 0.88 : 1); b.h[w + 1] = m === 6 ? 255 : 0;
+          b.n[w] = D[0] * 127; b.n[w + 1] = D[1] * 127; b.n[w + 2] = D[2] * 127; b.h[w] = 235 * (MATS[m].h * (0.85 + 0.15 * a) + (this.heat?.[i] || 0)) * (d === 2 ? 0.88 : 1); b.h[w + 1] = m === 6 ? 255 : 0; b.h[w + 2] = m * 15; if (m === 11 && d !== 3 && rg) { const side = rg === 'x' ? ((z + 0.5) * 2 < nz ? -1 : 1) : (x + 0.5) * 2 < nx ? -1 : 1; b.n[w] = rg === 'x' ? 0 : side * 57; b.n[w + 1] = 113; b.n[w + 2] = rg === 'x' ? side * 57 : 0; }
         }
         f++;
       }
@@ -176,7 +192,7 @@ export class Building {
     if (this.pending > 0 && (this.pending -= dt) <= 0) { this.pending = 0; this.collapse(); }
   }
 }
-const ONE = [1, 1, 1], isSlab = (m) => m === 2 || m === 7 || m === 10;
+const ONE = [1, 1, 1], isSlab = (m) => m === 2 || m === 7 || m === 10 || m === 11 || m === 13;
 
 // Holds every breakable structure and answers "what did this hit?"
 export class Structures {

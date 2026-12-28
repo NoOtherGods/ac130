@@ -10,9 +10,39 @@ class Grid {
 
 const F = 7; // voxels per storey: six of wall, one of slab
 
+// Pitched roof with the ridge along x, sitting on walls that stop at height H. Ends are filled in with `wall`.
+function gable(G, X, Z, H, wall) {
+  for (let z = 0; z < Z; z++) { const y = H + (Math.min(z, Z - 1 - z) >> 1); G.box(0, H, z, 0, y, z, wall); G.box(X - 1, H, z, X - 1, y, z, wall); G.box(0, Math.max(H, y), z, X - 1, y + 1, z, 11); }
+}
+
+// Timber barn: big doors at both long sides' middle, hay loft posts inside.
+export function barn({ w = 18, d = 12, h = 5, ...rest }) {
+  const X = Math.round(w * 2), Z = Math.round(d * 2), H = Math.round(h * 2), G = new Grid(X, H + (Z >> 2) + 3, Z);
+  G.box(0, 0, 0, X - 1, H - 1, 0, 12); G.box(0, 0, Z - 1, X - 1, H - 1, Z - 1, 12); G.box(0, 0, 0, 0, H - 1, Z - 1, 12); G.box(X - 1, 0, 0, X - 1, H - 1, Z - 1, 12); gable(G, X, Z, H, 12);
+  for (let x = 6; x < X - 4; x += 7) for (const z of [Math.round(Z * 0.3), Math.round(Z * 0.7)]) G.box(x, 0, z, x, H + (Math.min(z, Z - 1 - z) >> 1) - 1, z, 4);
+  const c = X >> 1; for (const z of [0, Z - 1]) { G.box(c - 4, 0, z, c + 4, 6, z, 0); for (const x of [6, X - 8]) G.box(x, 5, z, x + 1, 6, z, 5); }
+  return { ...rest, ridge: 'x', nx: G.nx, ny: G.ny, nz: G.nz, grid: G.g };
+}
+
+// Long glasshouse: thin frame, glass everywhere, open ends.
+export function greenhouse({ len = 20, w = 8, h = 2.5, ...rest }) {
+  const X = Math.round(len * 2), Z = Math.round(w * 2), H = Math.round(h * 2), G = new Grid(X, H + (Z >> 2) + 3, Z);
+  gable(G, X, Z, H, 13); for (let i = 0; i < G.g.length; i++) if (G.g[i]) G.g[i] = 13;
+  G.box(0, 0, 0, X - 1, H - 1, 0, 13); G.box(0, 0, Z - 1, X - 1, H - 1, Z - 1, 13); G.box(0, 0, 0, 0, H - 1, Z - 1, 13); G.box(X - 1, 0, 0, X - 1, H - 1, Z - 1, 13); G.box(0, 0, 0, X - 1, 0, 0, 2); G.box(0, 0, Z - 1, X - 1, 0, Z - 1, 2);
+  for (let x = 0; x < X; x += 8) for (const z of [0, Z - 1]) G.box(x, 0, z, x, H, z, 9);
+  for (const x of [0, X - 1]) G.box(x, 0, (Z >> 1) - 1, x, 4, (Z >> 1) + 1, 0); for (const z of [4, Z - 5]) for (let x = 2; x < X - 2; x++) if (x % 9) G.set(x, 0, z, 4); // beds
+  return { ...rest, ridge: 'x', nx: G.nx, ny: G.ny, nz: G.nz, grid: G.g };
+}
+
+// Grain silo with a stepped cap.
+export function silo({ r = 3, h = 11, ...rest }) {
+  const N = Math.round(r * 4), H = h * 2, C = 4, G = new Grid(N, H + C, N), c = (N - 1) / 2; for (let y = 0; y < H + C; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const d = Math.hypot(x - c, z - c), lim = y < H ? c + 0.4 : (c + 0.4) * (1 - (y - H + 0.5) / (C + 0.5)); if (d < lim && (y >= H || d > c - 0.9)) G.set(x, y, z, y % 6 === 5 && y < H ? 7 : 10); }
+  return { ...rest, nx: G.nx, ny: G.ny, nz: G.nz, grid: G.g };
+}
+
 // w/d in metres
-export function house({ w = 12, d = 10, floors = 2, wall = 1, seed = 1, hut = true, clutter = true, inner = true, shop = false, ...rest }) {
-  const X = Math.round(w * 2), Z = Math.round(d * 2), roof = floors * F, G = new Grid(X, roof + 8, Z), R = (n) => hash2(seed * 31 + n, seed * 17 + 3);
+export function house({ w = 12, d = 10, floors = 2, wall = 1, seed = 1, hut = true, clutter = true, inner = true, shop = false, pitched = false, ...rest }) {
+  const X = Math.round(w * 2), Z = Math.round(d * 2), roof = floors * F, G = new Grid(X, pitched ? roof + (Z >> 2) + 4 : roof + 8, Z), R = (n) => hash2(seed * 31 + n, seed * 17 + 3);
   for (let f = 0; f < floors; f++) {
     const y = f * F; G.box(0, y, 0, X - 1, y + F - 2, 0, wall); G.box(0, y, Z - 1, X - 1, y + F - 2, Z - 1, wall); G.box(0, y, 0, 0, y + F - 2, Z - 1, wall); G.box(X - 1, y, 0, X - 1, y + F - 2, Z - 1, wall);
     G.box(0, y + F - 1, 0, X - 1, y + F - 1, Z - 1, 2);
@@ -24,6 +54,7 @@ export function house({ w = 12, d = 10, floors = 2, wall = 1, seed = 1, hut = tr
   }
   const dx = Math.round(X * 0.5) - 1; G.box(dx, 0, Z - 1, dx + 2, 4, Z - 1, 4);
   if (shop) { G.box(2, 0, Z - 1, X - 3, 4, Z - 1, 0); for (let x = 2; x < X - 3; x += 6) G.box(x, 0, Z - 1, x, 4, Z - 1, 9); } // open front
+  if (pitched) { gable(G, X, Z, roof, wall); const c = R(5) > 0.5 ? 3 : X - 5; G.box(c, roof, (Z >> 1) - 1, c + 1, G.ny - 1, Z >> 1, 3); return { ...rest, roof, ridge: 'x', nx: G.nx, ny: G.ny, nz: G.nz, grid: G.g }; }
   // parapet with a worn top edge
   for (let x = 0; x < X; x++) for (const z of [0, Z - 1]) { G.set(x, roof, z, 8); if (R(x + z * 3 + 200) > 0.2) G.set(x, roof + 1, z, 8); }
   for (let z = 0; z < Z; z++) for (const x of [0, X - 1]) { G.set(x, roof, z, 8); if (R(z + x * 3 + 300) > 0.2) G.set(x, roof + 1, z, 8); }

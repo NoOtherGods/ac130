@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CFG } from '../config.js';
 import { U, MODE } from './sensor.js';
 import { clamp, lerp } from './util.js';
+import { Rain } from './weather.js';
 
 const quadVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -18,27 +19,22 @@ void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
   gl_FragColor = vec4(c, 1.0); }`;
 
 const finalFS = `precision highp float; varying vec2 vUv;
-uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uZoom, uRain, uDust; uniform vec2 uPan;
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+uniform sampler2D tSrc, tBloom, tNoise; uniform vec2 uRes, uTexel; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uMist, uDust, uDim; uniform vec4 uGnd; uniform vec2 uFwd;
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec2 uv = vUv; float t = floor(uTime * 24.0);
-  float row = floor(uv.y * 90.0);
-  float tear = step(0.86, h12(vec2(row, t))) * uGlitch;
-  uv.x += (h12(vec2(row, t + 3.0)) - 0.5) * 0.12 * tear;
-  uv.x += (h12(vec2(floor(uv.y * 240.0), t)) - 0.5) * 0.0007;
+  if (uGlitch > 0.01) { float row = floor(uv.y * 90.0), tear = step(0.86, h12(vec2(row, t))) * uGlitch; uv.x += (h12(vec2(row, t + 3.0)) - 0.5) * 0.12 * tear; }
+  float jr = h12(vec2(floor(uv.y * 200.0), t)); uv.x += (jr - 0.5) * 0.0009;
   vec3 c = texture2D(tSrc, uv).rgb;
+  if (uMode > 0.5) { vec2 o = uTexel * 0.85; c = c * 0.4 + 0.15 * (texture2D(tSrc, uv + o).rgb + texture2D(tSrc, uv - o).rgb + texture2D(tSrc, uv + vec2(o.x, -o.y)).rgb + texture2D(tSrc, uv - vec2(o.x, -o.y)).rgb); } // old tube, soft focus
   vec3 b = uBloom > 0.5 ? texture2D(tBloom, uv).rgb : vec3(0.0);
   // our own muzzle flash, licking up from below the lens
-  float mz = uMuzzle * exp(-dot((vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6), (vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6)) * 5.0); c += mz * vec3(1.5, 1.0, 0.55);
-  if (uDust > 0.0) { // blowing sand, thick and thin
-    vec2 p = vUv * vec2(3.2, 1.7) + uPan; float d = vn(p + vec2(uTime * 0.55, uTime * 0.12)) * 0.6 + vn(p * 2.7 + vec2(uTime * 1.5, uTime * 0.2)) * 0.4; d = smoothstep(0.18, 0.95, d) * uDust;
-    if (uMode < 0.5) c = mix(c, vec3(0.44, 0.33, 0.20), d * 0.62); else if (uMode < 1.5) c = mix(c, vec3(0.24), d * 0.24); else c = mix(c, vec3(0.16), d * 0.6);
-  }
-  if (uRain > 0.0) { // streaks falling away from the lens
-    vec2 q = (vUv - vec2(0.5, 0.62)) * vec2(2.1, 1.0); float r = length(q) + 1e-3, a = atan(q.y, q.x), s = 0.0;
-    for (int k = 0; k < 2; k++) { float n = k == 0 ? 90.0 : 150.0, id = floor(a * n), z = fract(h12(vec2(id, float(k) * 7.0)) + uTime * (k == 0 ? 2.6 : 1.9) + 0.35 / r); s += smoothstep(0.90, 1.0, z) * step(0.62, h12(vec2(id, floor(uTime * 5.0)))) * smoothstep(0.5, 0.1, abs(fract(a * n) - 0.5)) * smoothstep(0.06, 0.5, r); }
-    c += s * uRain * (uMode < 0.5 ? vec3(0.035, 0.045, 0.055) : uMode < 1.5 ? vec3(0.03) : vec3(0.02));
+  vec2 mp = (vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6); c += uMuzzle * exp(-dot(mp, mp) * 5.0) * vec3(1.5, 1.0, 0.55);
+  if (uDust + uMist > 0.0) { // sand or low cloud, drifting over the ground between it and us
+    vec2 q = vUv * 2.0 - 1.0, w = uGnd.xy + vec2(-uFwd.y, uFwd.x) * q.x * uGnd.z + uFwd * q.y * uGnd.w;
+    float d = texture2D(tNoise, w * 0.0021 + uTime * vec2(0.0052, 0.0016)).b * 0.62 + texture2D(tNoise, w * 0.0068 + uTime * vec2(0.013, 0.003)).r * 0.38;
+    if (uDust > 0.0) { d = smoothstep(0.22, 0.86, d) * uDust; c = uMode < 0.5 ? mix(c, vec3(0.44, 0.33, 0.20), d * 0.62) : uMode < 1.5 ? mix(c, vec3(0.24), d * 0.24) : mix(c, vec3(0.16), d * 0.6); }
+    else { d = smoothstep(0.44, 0.78, d) * uMist; c = uMode < 0.5 ? mix(c, vec3(0.045, 0.056, 0.068), d * 0.5) : uMode < 1.5 ? mix(c, vec3(0.30), d * 0.3) : mix(c, vec3(0.05), d * 0.5); }
   }
   vec2 cell = floor(uv * uRes);
   float g = h12(cell + mod(t, 61.0) * 17.0) + h12(floor(cell * 0.5) + mod(t, 53.0) * 11.0) - 1.0;
@@ -52,10 +48,11 @@ void main(){
     c = pow(max(c, 0.0), vec3(1.0 / 2.2));
     c = mix(vec3(0.055, 0.06, 0.06), c, 0.96);
     c += g * 0.05;
-  } else if (uMode < 1.5) {                // white-hot thermal
-    float l = c.r + b.r * 0.65 + uFlash * 0.16;
-    l = 1.0 - exp(-max(l - 0.05, 0.0) * 2.1);
-    l = l * 1.12 * line + g * 0.055;
+  } else if (uMode < 1.5) {                // white-hot thermal: a dim, flat world where only warm things shine
+    float l = c.r + b.r * 0.5;
+    l = 0.045 + 0.62 * pow(max(l, 0.0), 0.66) + smoothstep(0.55, 0.95, l) * 0.42;
+    l = l * (1.0 - 0.42 * uDim) + uFlash * 0.30;
+    l = l * line + g * 0.042 + (jr - 0.5) * 0.02 + (texture2D(tNoise, vec2(0.37, uv.y * 0.11 + t * 0.0137)).g - 0.5) * 0.03;
     c = vec3(l) * vec3(0.97, 1.0, 0.98);
   } else {                                 // night vision
     float l = dot(c, vec3(0.32, 0.55, 0.13)) * 3.1 + dot(b, vec3(0.5)) * 1.0 + uFlash * 0.35;
@@ -97,7 +94,8 @@ export class View {
     this.mBright = m(brightFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uKnee: { value: 0.9 } });
     this.mBlur = m(blurFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() } });
     this.mFinal = m(finalFS, { tSrc: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uMode: U.uMode,
-      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uZoom: { value: 0 }, uRain: { value: 0 }, uDust: { value: 0 }, uPan: { value: new THREE.Vector2() } });
+      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uMist: { value: 0 }, uDust: { value: 0 }, uDim: { value: 0 }, tNoise: { value: null }, uTexel: { value: new THREE.Vector2() }, uGnd: { value: new THREE.Vector4() }, uFwd: { value: new THREE.Vector2(0, 1) } });
+    this.rain = new Rain(this.scene); this.dim = 0;
     this.env = {};
     this.setTier(0);
   }
@@ -114,9 +112,9 @@ export class View {
   resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight), q = this.q;
     const k = Math.min(q.scale, Math.max(1, window.devicePixelRatio || 1)) * Math.min(1, 1000 / Math.max(w, h));
-    const pw = Math.round(w * k), ph = Math.round(h * k);
-    this.w = w; this.h = h; this.pw = pw; this.ph = ph;
-    this.renderer.setSize(pw, ph, false);
+    const pw = Math.round(w * k), ph = Math.round(h * k), o = Math.max(k, Math.min(q.out, Math.max(1, window.devicePixelRatio || 1)) * Math.min(1, 1000 / Math.max(w, h)));
+    this.w = w; this.h = h; this.pw = pw; this.ph = ph; // the world is drawn at pw x ph, then the camera look is added at full canvas size
+    const cw = Math.round(w * o), ch = Math.round(h * o); if (this.cw !== cw || this.ch !== ch) { this.cw = cw; this.ch = ch; this.renderer.setSize(cw, ch, false); }
     for (const t of ['rt', 'b1', 'b2']) this[t]?.dispose();
     this.rt = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: q.msaa });
     const bw = Math.max(1, pw >> 2), bh = Math.max(1, ph >> 2);
@@ -130,7 +128,7 @@ export class View {
     this.mode = m; U.uMode.value = m; this.glitch = 1;
     const nv = m === MODE.NIGHT, th = m === MODE.THERMAL;
     // Night vision looks at the same scene with the sun turned down to moonlight. Thermal keeps one light level whatever the weather.
-    const E = this.env, dark = E.night && !th; this.day = nv ? 0.55 : dark ? 0.62 : E.dust && !th ? 1.7 : 2.7; this.sun.intensity = this.day; this.hemi.intensity = nv ? 0.42 : dark ? 0.5 : E.dust && !th ? 1.7 : 1.45;
+    const E = this.env, dark = E.night && !th; this.day = nv ? 0.55 : dark ? 0.95 : E.dust && !th ? 1.7 : 2.7; this.sun.intensity = this.day; this.hemi.intensity = nv ? 0.42 : dark ? 0.85 : E.dust && !th ? 1.7 : 1.45;
     this.sun.color.set(nv ? 0xffffff : dark ? 0x9fbcf0 : 0xffdcb0); U.uNight.value = E.night && !th ? (nv ? 0.5 : 1) : 0; const fog = this.scene.fog; fog.near = E.dust && !th ? 190 : 330; fog.far = E.dust && !th ? 620 : 1000;
     const f = th ? 0x3a3a3a : nv ? 0x202020 : dark ? 0x10151b : E.dust ? 0x9c835e : 0x8f8f88;
     this.scene.fog.color.set(f); this.scene.background.set(f);
@@ -138,7 +136,7 @@ export class View {
   }
 
   // env: { night, rain 0..1, dust 0..1 }
-  setEnv(env = {}) { this.env = env; const u = this.mFinal.uniforms; u.uRain.value = env.rain || 0; u.uDust.value = env.dust || 0; this.bolt = 6; this.boltT = 0; this.setMode(this.mode); }
+  setEnv(env = {}) { this.env = env; const u = this.mFinal.uniforms; this.rain.set(env.rain || 0); U.uWet.value = env.rain || 0; u.uMist.value = env.mist ?? (env.rain ? 0.7 : 0); u.uDust.value = env.dust || 0; this.bolt = 6; this.boltT = 0; this.setMode(this.mode); }
 
   // Short-lived explosion light, reusing the dimmer of the two slots.
   light(x, y, z, intensity, life) {
@@ -148,7 +146,7 @@ export class View {
 
   update(dt) {
     this.glitch = Math.max(0, this.glitch - dt * 4.5);
-    this.flash = Math.max(0, this.flash - dt * 7); this.muzzle = Math.max(0, this.muzzle - dt * 9);
+    this.flash = Math.max(0, this.flash - dt * 7); this.dim = Math.max(0, this.dim - dt * 0.9); this.muzzle = Math.max(0, this.muzzle - dt * 9);
     if (this.env.night && this.env.rain) { if ((this.bolt -= dt) <= 0) { this.bolt = 9 + Math.random() * 16; this.boltT = 0.34; this.onBolt?.(); } if (this.boltT > 0) { this.boltT -= dt; const k = this.boltT > 0.24 || (this.boltT < 0.16 && this.boltT > 0.06) ? 1 : 0.15; if (this.mode !== MODE.THERMAL) this.sun.intensity = this.day + 3.2 * k * (this.boltT > 0 ? 1 : 0); if (this.boltT <= 0) this.sun.intensity = this.day; } }
     for (const l of this.lights) {
       if (l.userData.life > 0) { l.userData.life -= dt; const t = Math.max(0, l.userData.life / l.userData.max); l.intensity = l.userData.peak * t * t; } else l.intensity = 0;
@@ -169,7 +167,9 @@ export class View {
 
   render() {
     const r = this.renderer; r.info.reset();
-    if (this.frame++ % this.q.shadowEvery === 0) r.shadowMap.needsUpdate = true;
+    if (this.frame++ % (this.q.shadowEvery * (this.mode === MODE.THERMAL ? 3 : 1)) === 0) r.shadowMap.needsUpdate = true;
+    const a = this.aim, cam = this.camera; if (a) { // where on the ground the picture is, for drifting mist and rain
+      const dx = a.x - cam.position.x, dz = a.z - cam.position.z, fl = Math.hypot(dx, dz) || 1, D = cam.position.distanceTo(a), hh = D * Math.tan(cam.fov * Math.PI / 360); this.mFinal.uniforms.uGnd.value.set(a.x, a.z, hh * cam.aspect, hh * D / cam.position.y); this.mFinal.uniforms.uFwd.value.set(dx / fl, dz / fl); this.rain.update(a, cam, this.h); }
     r.setRenderTarget(this.rt); r.render(this.scene, this.camera);
     const f = this.mFinal.uniforms, bw = this.b1.width, bh = this.b1.height;
     if (this.q.bloom) {
@@ -181,7 +181,7 @@ export class View {
       }
     }
     f.tSrc.value = this.rt.texture; f.tBloom.value = this.b1.texture; f.uBloom.value = this.q.bloom ? 1 : 0;
-    f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash; f.uMuzzle.value = this.muzzle; f.uPan.value.set(this.sun.target.position.x * 0.012, this.sun.target.position.z * -0.012);
+    f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash; f.uMuzzle.value = this.muzzle; f.uDim.value = this.dim; f.uTexel.value.set(1 / this.pw, 1 / this.ph);
     this.pass(this.mFinal, null);
   }
 }

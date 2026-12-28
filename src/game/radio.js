@@ -4,7 +4,8 @@ import VOICES from './voices.bin?url'; // hashed file name, so clips and offsets
 import { pick } from '../engine/util.js';
 
 // Seconds before a category may repeat, and how urgent it is (higher interrupts the queue).
-const RULE = { kill: [9, 1], multi: [7, 2], vehicle: [4, 3], miss: [12, 1], building: [16, 1], danger: [13, 5], close: [9, 6], friendly_kill: [3, 9], friendly_down: [7, 6], near_house: [18, 5], rocket: [14, 4], occluded: [24, 1], thanks: [30, 1], dismount: [14, 3], gun105: [22, 1], garrison: [20, 4], garrison_down: [12, 3], tank: [15, 4], final: [0, 7], landed: [0, 7], strike: [2, 5], storm: [60, 2], house_60: [999, 5], house_30: [999, 6], clear: [20, 3] };
+const RULE = { kill: [9, 1], multi: [7, 2], vehicle: [4, 3], miss: [12, 1], building: [16, 1], danger: [13, 5], close: [9, 6], friendly_kill: [3, 9], friendly_down: [7, 6], near_house: [18, 5], rocket: [14, 4], occluded: [24, 1], thanks: [30, 1], dismount: [14, 3], gun105: [22, 1], garrison: [20, 4], garrison_down: [12, 3], tank: [15, 4], final: [0, 7], landed: [0, 7], strike: [2, 5], storm: [60, 2], house_60: [999, 5], house_30: [999, 6], clear: [20, 3],
+  move: [6, 5], pinned: [14, 5], amb_trees: [10, 4], amb_barn: [10, 4], amb_cellar: [10, 4], chop_in: [8, 5], chop_drop: [10, 3], chop_down: [4, 4], armor: [12, 5], bounce: [16, 4], smoke: [40, 1], last_run: [0, 6], win_farm: [0, 7], at_house: [0, 5], at_shops: [0, 5], at_mill: [0, 5], at_green: [0, 5] };
 
 export class Radio {
   constructor(G) { this.G = G; this.q = []; this.last = {}; this.busy = 0; this.t = 0; this.bag = {}; this.el = document.getElementById('caption'); fetch(VOICES).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { this.bin = b; }).catch(() => {}); }
@@ -30,7 +31,8 @@ export class Radio {
     let misses = 0; const G = this.G, m = () => G.mission.live;
     bus.on('blast', (b) => {
       if (b.owner !== 'player' || !m()) return; if (b.friendly) this.say('friendly_kill'); else if (b.nearFriend) this.say('close');
-      const v = b.vehicles, k = b.kills; if (v) this.say('vehicle'); else if (k >= 3) this.say('multi'); else if (k) { if (Math.random() < 0.45) this.say('kill'); else if (b.nearHouse && Math.random() < 0.5) this.say('thanks'); } if (k || v) misses = 0; else if (b.voxels > 120 && !b.house) this.say('building'); else if (b.id !== 'g25' && b.enemyNear && ++misses >= 2) { misses = 0; this.say('miss'); }
+      if (b.bounce) this.say('bounce'); if (b.id === 'g105' && !b.friendly) this.say('smoke', { delay: 2.5 });
+      const v = b.vehicles, k = b.kills; if (b.chopper) misses = 0; else if (v) this.say('vehicle'); else if (k >= 3) this.say('multi'); else if (k) { if (Math.random() < 0.45) this.say('kill'); else if (b.nearHouse && Math.random() < 0.5) this.say('thanks'); } if (k || v) misses = 0; else if (b.voxels > 120 && !b.house) this.say('building'); else if (b.id !== 'g25' && b.enemyNear && ++misses >= 2) { misses = 0; this.say('miss'); }
       if (b.occluded && !k) this.say('occluded');
     }).on('danger', () => this.say('danger')).on('dismount', () => m() && this.say('dismount', { delay: 0.5 })).on('collapse', (c) => m() && c.voxels > 250 && !c.building.isHouse && this.say('building')).on('reloaded', (id) => { if (id === 'g105' && m() && Math.random() < 0.5) this.say('gun105'); });
   }

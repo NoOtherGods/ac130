@@ -15,7 +15,7 @@ export class Combat {
     if (id === 'g40' && owner === 'player' && !wet) G.weapons.ignite(x, y, z); if (voxels > 6) G.fx.dust(x, y, z, Math.min(5, 1.5 + voxels * 0.012), Math.min(9, 2 + voxels * 0.03));
     G.plane.shake(g.shake * 0.32);
     const res = { x, y, z, id, owner, voxels, house, blast, kills: 0, friendly: 0, vehicles: 0, kind: hit.kind };
-    G.vehicles?.blast(x, y, z, g, blast, k, res, hit); G.soldiers?.blast(x, y, z, g, blast, k, res, hit); G.props?.blast(x, y, z, g, blast);
+    G.choppers?.blast(x, y, z, g, blast, res, hit); G.vehicles?.blast(x, y, z, g, blast, k, res, hit); G.soldiers?.blast(x, y, z, g, blast, k, res, hit); G.props?.blast(x, y, z, g, blast);
     if (G.mission?.live && owner === 'player') { // context the radio reacts to
       const gap = G.mission.friendGap(x, z); res.nearFriend = gap < blast * 0.55 && id !== 'g25'; res.nearHouse = gap < 22; res.enemyNear = G.soldiers.list.some((s) => s.side === 0 && Math.hypot(s.x - x, s.z - z) < 26); res.occluded = hit.kind === 'building' && hit.building !== G.house && hit.want && Math.hypot(hit.want.x - x, hit.want.z - z) > 6 && G.soldiers.list.some((s) => s.side === 0 && Math.hypot(s.x - hit.want.x, s.z - hit.want.z) < 9);
     }
