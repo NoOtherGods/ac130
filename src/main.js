@@ -40,9 +40,9 @@ async function boot() {
   if (!MAPS[G.settings.map]) G.settings.map = 'farm'; world(G.settings.map);
   G.fx = new FX(G); G.debris = new Debris(G); G.plane = new Plane(G); G.view.aim = G.plane.aim; G.weapons = new Weapons(G); G.combat = new Combat(G); G.audio = new Audio(); G.audio.attach(G); G.helo = new Helicopter(G); G.choppers = new Choppers(G);
   G.soldiers = new Soldiers(G); G.vehicles = new Vehicles(G); G.radio = new Radio(G); G.mission = new Mission(G); G.radio.attach(G.bus);
-  G.loadMap = (id) => { for (const k of ['soldiers', 'vehicles', 'debris', 'fx', 'helo', 'choppers']) G[k].reset(); G.mission.escort = null; for (const k of ['terrain', 'structures', 'props']) G[k].dispose(); world(id); G.plane.aim.set(0, 0, 0); G.settings.map = id; G.save(); };
+  G.loadMap = (id) => { for (const k of ['combat', 'soldiers', 'vehicles', 'debris', 'fx', 'helo', 'choppers']) G[k].reset(); G.mission.escort = null; for (const k of ['terrain', 'structures', 'props']) G[k].dispose(); world(id); G.plane.aim.set(0, 0, 0); G.settings.map = id; G.save(); };
   // A big hit from the 105 stretches the moment.
-  let slow = 0, slowCool = 0; G.bus.on('blast', (b) => { if (b.id === 'g105' && b.owner === 'player' && !b.friendly && G.mission.live && b.kills + b.vehicles * 2 >= 4 && slowCool <= 0) { slow = 0.8; slowCool = 7; G.bus.emit('slow'); } });
+  let slow = 0, slowCool = 0; G.bus.on('blast', (b) => { if (b.id === 'g105' && b.owner === 'player' && !b.friendly && G.mission.live && b.kills + b.vehicles * 2 >= 2 && slowCool <= 0) { slow = 0.8; slowCool = 7; G.bus.emit('slow'); } });
   G.tempo = (sec) => { slowCool -= sec; if (slow <= 0) return 1; slow -= sec; return slow > 0.3 ? 0.22 : 0.22 + 0.78 * (1 - Math.max(0, slow) / 0.3); };
 
   G.cycleView = () => { G.view.setMode((G.view.mode + 1) % 3); G.bus.emit('ui'); G.bus.emit('view', MODE_NAMES[G.view.mode]); };
@@ -75,14 +75,14 @@ async function boot() {
   tap('pause', pause);
   G.bus.on('upgrade', () => sheet(`WAVE ${G.mission.wave} CLEARED`, 'Pick one upgrade', G.mission.offers().map((k) => { const u = UPGRADES[k], n = G.mission.levels[k]; return [u.name + (n ? ` ${n + 1}` : ''), u.text, () => G.mission.pickUpgrade(k)]; })));
   G.bus.on('result', (r) => {
-    const s = `${r.kills} kills, ${r.vehicles} vehicles, ${r.men} of ${r.size} men saved${r.ff ? `, ${r.ff} lost to your fire` : ''}.`;
+    const s = `${r.kills} killed, ${r.ran} ran for their lives, ${r.vehicles} vehicles, ${r.men} of ${r.size} men saved${r.ff ? `, ${r.ff} lost to your fire` : ''}.`;
     if (r.mode === 'story' && r.win) { G.settings.endless = true; G.save(); carry(); sheet(r.push ? 'THEY MADE IT' : 'EXTRACTION COMPLETE', s + ' Endless mode unlocked.', [['ENDLESS', 'hold as long as you can', () => play('endless')], ['PLAY AGAIN', '', () => play('story')], ['MENU', '', menu]]); }
     else { if (r.mode === 'endless' && r.cleared > (rec()[G.mapId] || 0)) { rec()[G.mapId] = r.cleared; G.save(); } sheet(r.key === 'lose_ff' ? 'RELIEVED OF DUTY' : r.key === 'lose_helo' ? 'HELICOPTER LOST' : r.key === 'lose_time' ? 'OUT OF TIME' : r.push ? 'SQUAD LOST' : 'HOUSE OVERRUN', (r.mode === 'endless' ? `You cleared ${r.cleared} waves. ` : '') + s, [['TRY AGAIN', '', () => play(r.mode)], ['MENU', '', menu]]); }
   });
 
   G.step = (dt) => {
     U.uTime.value += dt; const n = G.physics.step(dt);
-    G.plane.update(dt); if (G.playing) G.weapons.update(dt); G.structures.update(dt); G.nav.update(dt); G.soldiers.update(dt); G.vehicles.update(dt); G.helo.update(dt); G.choppers.update(dt); G.mission.update(dt); G.props.update(dt); G.radio.update(dt); G.debris.update(dt, n > 0); G.terrain.update(dt); G.view.update(dt); G.fx.mul = G.view.q.fx; G.fx.update(dt);
+    G.plane.update(dt); if (G.playing) G.weapons.update(dt); G.combat.update(dt); G.structures.update(dt); G.nav.update(dt); G.soldiers.update(dt); G.vehicles.update(dt); G.helo.update(dt); G.choppers.update(dt); G.mission.update(dt); G.props.update(dt); G.radio.update(dt); G.debris.update(dt, n > 0); G.terrain.update(dt); G.view.update(dt); G.fx.mul = G.view.q.fx; G.fx.update(dt);
   };
   G.draw = () => { G.view.fitShadow(G.plane.aim.x, G.plane.aim.z, G.plane.fov); G.view.render(); const i = G.view.renderer.info.render; G.calls = i.calls; G.tris = i.triangles; };
   G.step(1 / 60); G.draw(); best(); $('start').disabled = false; $('start').textContent = 'START MISSION'; document.body.classList.add('ready');

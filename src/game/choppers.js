@@ -14,7 +14,7 @@ export class Choppers {
   }
   reset() { for (const c of this.list) { c.st = 'off'; c.root.visible = false; if (c.fire) c.fire.dead = true; c.fire = null; } this.loud = 0; }
   alive() { let n = 0; for (const c of this.list) if (c.st !== 'off' && c.st !== 'down') n++; return n; }
-  call(x, z, men = 7) {
+  call(x, z, men = 4) {
     const c = this.list.find((o) => o.st === 'off'); if (!c) return null; const G = this.G, a = Math.atan2(z, x) + rsym(0.6), y = G.terrain.height(x, z);
     Object.assign(c, { st: 'in', t: 0, hp: 100, dead: false, tx: x, tz: z, ty: y, fx: x + Math.cos(a) * 280, fz: z + Math.sin(a) * 280, load: men, gap: 0.6, spin: 0, vy: 0, d: 0, kind: 'chop' }); c.yaw = Math.atan2(x - c.fx, z - c.fz); c.x = c.fx; c.z = c.fz; c.y = y + 40; c.root.visible = true; c.ropes.visible = false; return c;
   }

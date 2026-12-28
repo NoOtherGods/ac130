@@ -19,12 +19,13 @@ void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
   gl_FragColor = vec4(c, 1.0); }`;
 
 const finalFS = `precision highp float; varying vec2 vUv;
-uniform sampler2D tSrc, tBloom, tNoise; uniform vec2 uRes, uTexel; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uMist, uDust, uDim; uniform vec4 uGnd; uniform vec2 uFwd;
+uniform sampler2D tSrc, tBloom, tNoise; uniform vec2 uRes, uTexel; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uMist, uDust, uDim; uniform vec4 uGnd, uShock; uniform vec2 uFwd; uniform float uAsp;
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec2 uv = vUv; float t = floor(uTime * 24.0);
   if (uGlitch > 0.01) { float row = floor(uv.y * 90.0), tear = step(0.86, h12(vec2(row, t))) * uGlitch; uv.x += (h12(vec2(row, t + 3.0)) - 0.5) * 0.12 * tear; }
   float jr = h12(vec2(floor(uv.y * 200.0), t)); uv.x += (jr - 0.5) * 0.0009;
+  if (uShock.w > 0.001) { vec2 q = (vUv - uShock.xy) * vec2(uAsp, 1.45); float r = length(q), e = (r - uShock.z) / (0.035 + uShock.z * 0.16); uv -= (q / max(r, 0.001)) / vec2(uAsp, 1.45) * e * exp(-e * e) * uShock.w * 0.05; } // hot, squeezed air bends the picture
   vec3 c = texture2D(tSrc, uv).rgb;
   if (uMode > 0.5) { vec2 o = uTexel * 0.85; c = c * 0.4 + 0.15 * (texture2D(tSrc, uv + o).rgb + texture2D(tSrc, uv - o).rgb + texture2D(tSrc, uv + vec2(o.x, -o.y)).rgb + texture2D(tSrc, uv - vec2(o.x, -o.y)).rgb); } // old tube, soft focus
   vec3 b = uBloom > 0.5 ? texture2D(tBloom, uv).rgb : vec3(0.0);
@@ -94,7 +95,7 @@ export class View {
     this.mBright = m(brightFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uKnee: { value: 0.9 } });
     this.mBlur = m(blurFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() } });
     this.mFinal = m(finalFS, { tSrc: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uMode: U.uMode,
-      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uMist: { value: 0 }, uDust: { value: 0 }, uDim: { value: 0 }, tNoise: { value: null }, uTexel: { value: new THREE.Vector2() }, uGnd: { value: new THREE.Vector4() }, uFwd: { value: new THREE.Vector2(0, 1) } });
+      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uMist: { value: 0 }, uDust: { value: 0 }, uDim: { value: 0 }, uShock: { value: new THREE.Vector4() }, uAsp: { value: 2 }, tNoise: { value: null }, uTexel: { value: new THREE.Vector2() }, uGnd: { value: new THREE.Vector4() }, uFwd: { value: new THREE.Vector2(0, 1) } });
     this.rain = new Rain(this.scene); this.dim = 0;
     this.env = {};
     this.setTier(0);
@@ -138,6 +139,9 @@ export class View {
   // env: { night, rain 0..1, dust 0..1 }
   setEnv(env = {}) { this.env = env; const u = this.mFinal.uniforms; this.rain.set(env.rain || 0); U.uWet.value = env.rain || 0; u.uMist.value = env.mist ?? (env.rain ? 0.7 : 0); u.uDust.value = env.dust || 0; this.bolt = 6; this.boltT = 0; this.setMode(this.mode); }
 
+  // A ring of bent air spreading from a blast: r metres, over about half a second.
+  shock(x, y, z, k, r) { if (this.sh && this.sh.t < 0.25 && this.sh.k > k) return; this.sh = { x, y, z, k, r, t: 0 }; }
+
   // Short-lived explosion light, reusing the dimmer of the two slots.
   light(x, y, z, intensity, life) {
     const l = this.lights[0].intensity <= this.lights[1].intensity ? this.lights[0] : this.lights[1];
@@ -146,6 +150,7 @@ export class View {
 
   update(dt) {
     this.glitch = Math.max(0, this.glitch - dt * 4.5);
+    if (this.sh) this.sh.t += dt;
     this.flash = Math.max(0, this.flash - dt * 7); this.dim = Math.max(0, this.dim - dt * 0.9); this.muzzle = Math.max(0, this.muzzle - dt * 9);
     if (this.env.night && this.env.rain) { if ((this.bolt -= dt) <= 0) { this.bolt = 9 + Math.random() * 16; this.boltT = 0.34; this.onBolt?.(); } if (this.boltT > 0) { this.boltT -= dt; const k = this.boltT > 0.24 || (this.boltT < 0.16 && this.boltT > 0.06) ? 1 : 0.15; if (this.mode !== MODE.THERMAL) this.sun.intensity = this.day + 3.2 * k * (this.boltT > 0 ? 1 : 0); if (this.boltT <= 0) this.sun.intensity = this.day; } }
     for (const l of this.lights) {
@@ -180,6 +185,7 @@ export class View {
         this.mBlur.uniforms.tSrc.value = this.b2.texture; this.mBlur.uniforms.uPx.value.set(0, s / bh); this.pass(this.mBlur, this.b1);
       }
     }
+    const sh = this.sh, su = f.uShock.value; f.uAsp.value = cam.aspect; su.w = 0; if (sh && sh.t < 0.55 && a) { const v = this._s ||= new THREE.Vector3(), t = sh.t / 0.55; v.set(sh.x, sh.y, sh.z).project(cam); const hh = cam.position.distanceTo(a) * Math.tan(cam.fov * Math.PI / 360); su.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, sh.r * (1 - (1 - t) ** 1.7) / hh * 0.5, sh.k * (1 - t)); }
     f.tSrc.value = this.rt.texture; f.tBloom.value = this.b1.texture; f.uBloom.value = this.q.bloom ? 1 : 0;
     f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash; f.uMuzzle.value = this.muzzle; f.uDim.value = this.dim; f.uTexel.value.set(1 / this.pw, 1 / this.ph);
     this.pass(this.mFinal, null);

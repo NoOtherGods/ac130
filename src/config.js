@@ -7,19 +7,19 @@ export const CFG = {
   gunZoom: { g105: 0, g40: 1, g25: 2 }, // smaller gun, tighter view
   zoomNames: ['1x', '2x', '4x'],
   physics: { step: 1 / 60, maxSub: 2, gravity: -9.81 },
-  caps: { chunks: 110, rubble: 420, bits: 420, particles: 1200, ragdolls: 9, corpses: 48 },
+  caps: { chunks: 110, rubble: 420, bits: 420, particles: 1400, ragdolls: 9, corpses: 48 },
   soundDelay: 0.42,      // fraction of true speed-of-sound delay
   guns: {
-    g25:  { id: 'g25',  name: '25MM',  rounds: 150, rate: 0.04, reload: 2.8, speed: 760, spread: 1.05,
-            blast: 2.8, kill: 1.7, damage: 44, carve: 0.62, push: 6, crater: 0, shake: 0.09, auto: true },
-    g40:  { id: 'g40',  name: '40MM',  rounds: 6,  rate: 0.3,   reload: 3.0, speed: 340, spread: 0.55,
-            blast: 9, kill: 4.6, damage: 240, carve: 1.95, push: 12, crater: 0.8, shake: 0.5, auto: true },
-    g105: { id: 'g105', name: '105MM', rounds: 1,  rate: 0.5,   reload: 5.2, speed: 245, spread: 0,
-            blast: 21, kill: 11, damage: 900, carve: 4.7, push: 22, crater: 2.2, shake: 1.6, auto: false },
+    g25:  { id: 'g25',  name: '25MM',  rounds: 90, rate: 0.04, reload: 4.5, speed: 760, spread: 1.05,
+            blast: 2.6, kill: 0.75, damage: 44, carve: 0.62, push: 6, crater: 0, shake: 0.09, auto: true },
+    g40:  { id: 'g40',  name: '40MM',  rounds: 4,  rate: 0.5,   reload: 4.2, speed: 340, spread: 0.55,
+            blast: 12, kill: 3.4, damage: 260, carve: 2.6, push: 15, crater: 1.1, shake: 0.8, auto: true },
+    g105: { id: 'g105', name: '105MM', rounds: 1,  rate: 0.5,   reload: 8.5, speed: 245, spread: 0,
+            blast: 30, kill: 9.5, damage: 1100, carve: 6.6, push: 30, crater: 3.0, shake: 1.2, auto: false },
     // enemy weapon: same blast code, not selectable
     rocket: { id: 'rocket', name: 'ROCKET', blast: 4, kill: 1.6, damage: 60, carve: 1.25, push: 7, crater: 0.3, shake: 0 },
   },
-  dangerClose: { g25: 9, g40: 19, g105: 34 },
+  dangerClose: { g25: 9, g40: 20, g105: 38 },
   // Quality tiers; the governor walks down this list when frames are late. Sharpness goes first: the picture is soft anyway.
   // out: canvas size (grain, text); scale: how finely the world itself is drawn; fill: how many screens' worth of smoke may overlap.
   tiers: [

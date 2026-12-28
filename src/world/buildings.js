@@ -163,6 +163,12 @@ export class Building {
     if (touched) this.dirty = true; if (out.length) this.pending = this.pending || 0.09; return out;
   }
 
+  // Overpressure: windows and greenhouse panes within r blow out. Returns some of them for the debris system.
+  shatter(wx, wy, wz, r) {
+    const X = this.lx(wx, wz) + this.hx, Z = this.lz(wx, wz) + this.hz, Y = wy - this.y, out = [], { nx, ny, sz, grid } = this;
+    for (let i = 0; i < grid.length; i++) { const m = grid[i]; if (m !== 13 && m !== 5 && m !== 6) continue; const x = i % nx, y = ((i / nx) | 0) % ny, z = (i / sz) | 0; if (Math.hypot((x + 0.5) * VS - X, (y + 0.5) * VS - Y, (z + 0.5) * VS - Z) > r * (0.75 + 0.35 * Math.random())) continue; grid[i] = 0; this.count--; this.collider?.setVoxel(x, y, z, false); out.push({ i, m, x, y, z }); }
+    if (out.length) { this.dirty = true; this.pending = this.pending || 0.2; } return out;
+  }
   voxelWorld(x, y, z) { return this.toWorld((x + 0.5) * VS - this.hx, (y + 0.5) * VS, (z + 0.5) * VS - this.hz); }
 
   // Drop everything that lost its support, grouped into slabs.

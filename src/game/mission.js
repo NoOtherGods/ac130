@@ -1,14 +1,16 @@
 import { CFG } from '../config.js';
 import { SIDE } from './soldiers.js';
 import { rand, rsym, clamp, pick } from '../engine/util.js';
+import { beaten } from './panic.js';
 import { Escort } from './escort.js';
 
 // time (s) → what arrives. n men on foot from `from` sides, plus vehicles.
-const STORY = [
-  { t: 6, foot: 6, from: 1, say: 'wave_foot' }, { t: 34, foot: 9, from: 2, say: 'wave_foot' }, { t: 62, foot: 6, from: 2, truck: 1, say: 'wave_truck' }, { t: 90, foot: 10, from: 2, tech: 1, say: 'wave_tech' },
-  { t: 116, foot: 16, from: 3, rocket: 2, garr: 3, say: 'wave_foot' }, { t: 140, foot: 12, from: 3, truck: 2, say: 'wave_truck' }, { t: 168, foot: 18, from: 4, tech: 2, rocket: 2, garr: 3, say: 'wave_tech' }, { t: 198, foot: 18, from: 5, truck: 2, rocket: 2, say: 'wave_truck' }, { t: 230, foot: 26, from: 7, truck: 1, tech: 2, rocket: 3, garr: 4, say: 'wave_big' },
+const STORY = [ // few men, each group worth a shell
+  { t: 6, foot: 4, from: 1, say: 'wave_foot' }, { t: 36, foot: 5, from: 1, say: 'wave_foot' }, { t: 64, foot: 3, from: 1, truck: 1, say: 'wave_truck' }, { t: 94, foot: 5, from: 1, tech: 1, say: 'wave_tech' },
+  { t: 122, foot: 7, from: 2, rocket: 1, garr: 2, say: 'wave_foot' }, { t: 150, foot: 4, from: 1, truck: 1, chop: 1, say: 'wave_truck' }, { t: 180, foot: 7, from: 2, tech: 1, rocket: 1, garr: 2, say: 'wave_tech' }, { t: 208, foot: 5, from: 1, truck: 1, apc: 1, say: null }, { t: 236, foot: 8, from: 3, truck: 1, tech: 1, rocket: 2, garr: 3, say: 'wave_big' },
 ];
-const FINAL = { foot: 24, from: 6, truck: 1, tech: 1, rocket: 2, garr: 4, say: null }; // everything they have left, while the helicopter is in
+const FINAL = { foot: 6, from: 2, truck: 1, tech: 1, rocket: 1, garr: 2, say: null }; // everything they have left, while the helicopter is in
+const BITE = 7; // few men, so each one hurts
 const LENGTH = 270;
 const W = (k, v) => (G) => { G.weapons.mods[k] += v; };
 export const UPGRADES = {
@@ -23,11 +25,11 @@ export const UPGRADES = {
 };
 
 export class Mission {
-  constructor(G) { this.G = G; this.live = false; this.state = 'idle'; G.bus.on('blast', (b) => this.onBlast(b)).on('fire', (f) => this.onFire(f)).on('death', (d) => this.onDeath(d)).on('collapse', (c) => this.onCollapse(c)).on('landed', () => this.board()).on('tank', (b) => { const y = b.y + 2; if (this.live) G.radio.say('tank'); G.combat.detonate(b.x, y, b.z, 'g105', { kind: 'building' }, this.live ? 'player' : 'enemy'); for (let i = 0; i < 3; i++) G.fx.fire(b.x + rsym(b.hx), b.y + 0.5, b.z + rsym(b.hz), 3, rand(35, 60)); }); }
+  constructor(G) { this.G = G; this.live = false; this.state = 'idle'; G.bus.on('blast', (b) => this.onBlast(b)).on('fire', (f) => this.onFire(f)).on('death', (d) => this.onDeath(d)).on('collapse', (c) => this.onCollapse(c)).on('landed', () => this.board()).on('ran', () => { if (this.live) this.stats.ran++; }).on('tank', (b) => { const y = b.y + 2; if (this.live) G.radio.say('tank'); G.combat.detonate(b.x, y, b.z, 'g105', { kind: 'building' }, this.live ? 'player' : 'enemy'); for (let i = 0; i < 3; i++) G.fx.fire(b.x + rsym(b.hx), b.y + 0.5, b.z + rsym(b.hz), 3, rand(35, 60)); }); }
 
   start(mode) {
-    const G = this.G; this.mode = mode; this.t = 0; this.next = 0; this.wave = 0; this.queue = []; this.rockets = []; this.integrity = 100; this.armor = 1; this.speed = 1; this.stats = { kills: 0, vehicles: 0, ff: 0, waves: 0 }; this.said = {}; this.resting = 0; this.trickle = 14; this.endT = 0; this.levels = {}; this.phase = 'hold'; this.aboard = 0;
-    for (const k of ['soldiers', 'vehicles', 'structures', 'debris', 'terrain', 'props', 'fx', 'weapons', 'radio', 'plane', 'helo', 'choppers']) G[k].reset(); this.escort = mode === 'story' && G.map.push ? new Escort(this, G.map.push) : null; G.house = this.escort ? this.escort.anchor : G.structures.list.find((b) => b.isHouse); G.nav.goal = G.house; G.nav.route.goal = null; this.size = this.escort ? 4 : 6; G.house.tough = 1.35; G.nav.dirty = true; G.nav.wait = 0; this.nav0 = true;
+    const G = this.G; this.mode = mode; this.t = 0; this.next = 0; this.wave = 0; this.queue = []; this.rockets = []; this.integrity = 100; this.armor = 1; this.speed = 1; this.stats = { kills: 0, ran: 0, vehicles: 0, ff: 0, waves: 0 }; this.said = {}; this.resting = 0; this.trickle = 14; this.endT = 0; this.levels = {}; this.phase = 'hold'; this.aboard = 0;
+    for (const k of ['combat', 'soldiers', 'vehicles', 'structures', 'debris', 'terrain', 'props', 'fx', 'weapons', 'radio', 'plane', 'helo', 'choppers']) G[k].reset(); this.escort = mode === 'story' && G.map.push ? new Escort(this, G.map.push) : null; G.house = this.escort ? this.escort.anchor : G.structures.list.find((b) => b.isHouse); G.nav.goal = G.house; G.nav.route.goal = null; this.size = this.escort ? 4 : 6; G.house.tough = 1.35; G.nav.dirty = true; G.nav.wait = 0; this.nav0 = true;
     if (!this.escort) G.map.squad.forEach((_, i) => this.post(i)); if (G.map.env?.view !== undefined && G.view.mode !== G.map.env.view) G.view.setMode(G.map.env.view);
     this.live = true; this.state = 'play'; if (this.escort) { this.escort.start(); const a = this.escort.anchor; G.plane.aim.set(a.x, 0, a.z); G.radio.say('start_farm', { all: true, delay: 0.4 }); G.radio.say('brief_farm', { delay: 9 }); } else if (mode === 'story') { G.radio.say(G.map.start || 'start', { all: true, delay: 0.4 }); G.radio.say('brief', { delay: 11 }); } else { G.radio.say('endless', { all: true }); this.resting = 5; }
   }
@@ -35,7 +37,7 @@ export class Mission {
   reinforce() { const have = this.G.soldiers.list.filter((s) => s.side === SIDE.FRIEND); for (const s of have) s.hp = 100; for (let i = 0; i < 6; i++) if (!have.some((s) => s.post === i)) this.post(i); this.G.radio.say('reinforce'); }
   get left() { return Math.max(0, (this.escort ? this.escort.plan.limit : LENGTH) - this.t); }
   get men() { return this.G.soldiers.count(SIDE.FRIEND) + (this.aboard || 0); }
-  get hostiles() { return this.G.soldiers.count(SIDE.ENEMY) + this.G.vehicles.alive() + this.G.choppers.alive() + (this.queue?.reduce((n, q) => n + q.n, 0) || 0); }
+  get hostiles() { return this.G.soldiers.list.reduce((n, s) => n + (s.side === SIDE.ENEMY && !beaten(s) ? 1 : 0), 0) + this.G.vehicles.alive() + this.G.choppers.alive() + (this.queue?.reduce((n, q) => n + q.n, 0) || 0); }
 
   launch(w) {
     const G = this.G, sides = [...G.map.foot].sort(() => Math.random() - 0.5); this.wave++; this.stats.waves = this.wave; for (let i = 0; i < w.from; i++) this.queue.push({ kind: 'foot', p: sides[i], n: Math.round(w.foot / w.from), t: i * 2.5, rocket: i < (w.rocket || 0) ? 1 : 0 });
@@ -44,7 +46,7 @@ export class Mission {
     if (w.garr) this.queue.push({ kind: 'garr', n: 1, men: w.garr, t: 7 });
     if (w.say) G.radio.say(w.say); G.bus.emit('wave', this.wave);
   }
-  endlessWave() { const n = this.wave + 1; this.speed = Math.min(1.5, 1 + n * 0.035); return { foot: Math.min(64, 9 + n * 4), from: Math.min(8, 2 + (n >> 1)), truck: Math.min(3, n >> 1), tech: Math.min(3, ((n + 1) / 3) | 0), rocket: Math.min(6, n >> 1), chop: n > 3 && n % 3 === 1 ? 1 + (n > 9) : 0, apc: n > 5 && n % 3 === 0 ? Math.min(2, n / 6 | 0) : 0, garr: n > 2 ? Math.min(7, 1 + (n >> 1)) : 0, say: n % 5 === 0 ? 'wave_big' : n % 3 === 2 ? 'wave_tech' : n % 2 === 0 ? 'wave_truck' : 'wave_foot' }; }
+  endlessWave() { const n = this.wave + 1; this.speed = Math.min(1.5, 1 + n * 0.035); return { foot: Math.min(30, Math.round(3 + n * 1.5)), from: Math.min(5, 1 + (n >> 1)), truck: Math.min(3, n >> 1), tech: Math.min(3, ((n + 1) / 3) | 0), rocket: Math.min(4, n >> 1), chop: n > 3 && n % 3 === 1 ? 1 + (n > 9) : 0, apc: n > 5 && n % 3 === 0 ? Math.min(2, n / 6 | 0) : 0, garr: n > 2 ? Math.min(5, 1 + (n >> 2)) : 0, say: n % 5 === 0 ? 'wave_big' : n % 3 === 2 ? 'wave_tech' : n % 2 === 0 ? 'wave_truck' : 'wave_foot' }; }
 
   dropZone() { const G = this.G, H = G.house; for (let i = 0; i < 60; i++) { const a = rand(6.28), r = rand(30, 58), x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r; if (Math.hypot(x, z) < 95 && !G.nav.blocked(x, z) && !G.structures.list.some((b) => Math.hypot(x - b.x, z - b.z) < b.R + 7)) return [x, z]; } return null; }
   update(dt) {
@@ -54,9 +56,9 @@ export class Mission {
     else if (this.resting > 0) { if ((this.resting -= dt) <= 0) this.launch(this.endlessWave()); }
     else if (this.hostiles === 0) { this.stats.cleared = this.wave; G.radio.say('clear'); this.resting = 1e9; this.repair(0.25); G.bus.emit('upgrade'); }
     // stragglers keep the gunner busy between waves
-    if ((this.trickle -= dt) <= 0 && this.wave > 0 && !(this.resting > 0)) { this.trickle = rand(3.5, 7) * (this.mode === 'story' && this.t < 115 ? 1.8 : 1) * (this.escort ? 1.3 : 1); if (this.mode === 'story' || this.hostiles > 5) this.queue.push({ kind: 'foot', p: pick(G.map.foot), n: (Math.random() * 2.6 | 0) + 1, t: 0 }); }
+    if ((this.trickle -= dt) <= 0 && this.wave > 0 && !(this.resting > 0)) { this.trickle = rand(28, 42); if (this.mode === 'story' && !this.escort) this.queue.push({ kind: 'foot', p: pick(G.map.foot), n: 2, t: 0 }); }
     for (let i = this.queue.length - 1; i >= 0; i--) {
-      const q = this.queue[i]; if ((q.t -= dt) > 0) continue; if (q.kind === 'garr') { this.garrison(q.men); this.queue.splice(i, 1); continue; } if (q.kind === 'chop') { if (!G.choppers.call(q.p[0], q.p[1])) { q.t = 3; continue; } if (q.say) G.radio.say(q.say); this.queue.splice(i, 1); continue; } if (q.kind === 'foot') { q.t = rand(0.25, 0.8); const s = G.soldiers.spawn(SIDE.ENEMY, q.p[0] + rsym(q.j ?? 8), q.p[1] + rsym(q.j ?? 8), { rocket: q.rocket > 0, speed: this.speed }); if (!s) { q.t = 1; continue; } if (q.rocket) q.rocket--; } else if (!G.vehicles.spawn(q.kind, q.p)) { q.t = 2; continue; } if (--q.n <= 0) this.queue.splice(i, 1);
+      const q = this.queue[i]; if ((q.t -= dt) > 0) continue; if (q.kind === 'garr') { this.garrison(q.men); this.queue.splice(i, 1); continue; } if (q.kind === 'chop') { if (!G.choppers.call(q.p[0], q.p[1])) { q.t = 3; continue; } if (q.say) G.radio.say(q.say); this.queue.splice(i, 1); continue; } if (q.kind === 'foot') { q.t = rand(0.25, 0.8); const s = G.soldiers.spawn(SIDE.ENEMY, q.p[0] + rsym(q.j ?? 13), q.p[1] + rsym(q.j ?? 13), { rocket: q.rocket > 0, speed: this.speed }); if (!s) { q.t = 1; continue; } if (q.rocket) q.rocket--; } else if (!G.vehicles.spawn(q.kind, q.p)) { q.t = 2; continue; } if (--q.n <= 0) this.queue.splice(i, 1);
     }
     if (this.stats.ff >= (this.escort ? 2 : 3)) return this.finish(false, 'lose_ff'); if (this.men === 0) return this.finish(false, 'lose_house'); if (this.escort) return;
     let near = 0; for (const s of G.soldiers.list) if (s.side === 0 && s.dist < 7) near++; if (near > 1) G.radio.say('near_house'); if (this.integrity < 60) this.once('house_60'); if (this.integrity < 30) this.once('house_30');
@@ -88,7 +90,7 @@ export class Mission {
 
   // Small-arms fire on the house. The weaker the walls, the more rounds find someone.
   incoming(src, power) {
-    if (!this.live) return; if (this.escort) { this.escort.hit(src, power); for (let i = 0; i < 4; i++) this.G.audio.world('gun', src, this.G, { gain: 0.2, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 }); return; } if (this.G.helo.hot && Math.random() < 0.5) { this.G.helo.hit(0.5 * power); power *= 0.5; } power *= this.mode === 'story' ? 0.4 + 0.36 * clamp((this.t - 60) / 90, 0, 1) : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
+    if (!this.live) return; if (this.escort) { this.escort.hit(src, power); for (let i = 0; i < 4; i++) this.G.audio.world('gun', src, this.G, { gain: 0.2, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 }); return; } if (this.G.helo.hot && Math.random() < 0.5) { this.G.helo.hit(0.5 * power); power *= 0.5; } power *= BITE; power *= this.mode === 'story' ? 0.4 + 0.36 * clamp((this.t - 60) / 90, 0, 1) : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.016 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
     if (Math.random() < 0.4) { const H = G.house, a = Math.atan2(src.x - H.x, src.z - H.z), r = 6; G.fx.emit(H.x + Math.sin(a) * r, rand(1, 6), H.z + Math.cos(a) * r, Math.sin(a) * 2, 1, Math.cos(a) * 2, { life: 0.9, size: 0.3, grow: 1.4, r: 0.5, g: 0.45, b: 0.37, a: 0.5, drag: 2, heat: 0.3 }); }
   }
   wound(d) { const f = this.G.soldiers.list.filter((s) => s.side === SIDE.FRIEND); if (!f.length) return; const s = pick(f); s.hp -= d; if (s.hp <= 0) this.G.soldiers.kill(s, rsym(1.5), 0.5, rsym(1.5), 'enemy'); }

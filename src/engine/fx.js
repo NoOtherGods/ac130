@@ -35,7 +35,7 @@ void main(){
     c *= mix((uAmb + sh * 0.62) * cav, vec3(0.45 + t.g * 0.95), add);
   }
   a *= vCol.a; if (a < 0.004) discard;
-  if (uMode > 0.5 && uMode < 1.5) { c = vec3(vMisc.z * mix(rel, 0.75 + 0.5 * a, add)); a *= mix(0.45, 1.0, clamp(add + (vMisc.z - 0.26) * 3.2, 0.0, 1.0)); }
+  if (uMode > 0.5 && uMode < 1.5) { add *= vMisc.w < 0.0 ? 1.0 : 0.22; c = vec3(min(vMisc.z, 1.25) * mix(rel * 0.92, 0.75 + 0.5 * a, add)); a *= mix(0.45, 1.0, clamp(add + (vMisc.z - 0.26) * 3.2, 0.0, 1.0)); }
   gl_FragColor = vec4(c * a, a * (1.0 - add));
 }`;
 
@@ -55,6 +55,7 @@ export class FX {
     const rg = new THREE.PlaneGeometry(2, 2); rg.rotateX(-Math.PI / 2); const r = this.rgeo = new THREE.InstancedBufferGeometry(); r.index = rg.index; r.setAttribute('position', rg.attributes.position);
     this.rp = new THREE.InstancedBufferAttribute(new Float32Array(RINGS * 4), 4); this.rc = new THREE.InstancedBufferAttribute(new Float32Array(RINGS * 4), 4); r.setAttribute('iPos', this.rp); r.setAttribute('iCol', this.rc);
     this.rings = Array.from({ length: RINGS }, () => ({ t: 1, max: 1 })); this.rmesh = new THREE.Mesh(r, new THREE.ShaderMaterial({ vertexShader: RVS, fragmentShader: RFS, uniforms: { uMode: U.uMode }, ...blend })); this.rmesh.frustumCulled = false; this.rmesh.renderOrder = 9; G.scene.add(this.rmesh);
+    this.waves = []; this.trails = []; // shock fronts, and burning lumps that leave smoke
     this.emitters = []; // long-running fires and smoke columns
   }
 
@@ -73,6 +74,15 @@ export class FX {
 
   n(k) { return Math.max(1, Math.round(k * this.mul)); }
 
+  wave(x, z, R, k, wet) { this.waves.push({ x, z, R, k, wet, r: 2, e: 0 }); }
+  // The front races outwards and rips dust, or standing water, off the ground as it goes.
+  fronts(dt) {
+    const T = this.G.terrain, rain = !!this.G.map.env?.rain; for (let i = this.waves.length - 1; i >= 0; i--) { const w = this.waves[i]; w.r += 115 * dt; if (w.r > w.R) { this.waves.splice(i, 1); continue; } const f = 1 - w.r / w.R; w.e += 260 * dt * this.mul * w.k; while (w.e > 0) { w.e--; const a = rand(6.28), c = Math.cos(a), s = Math.sin(a), px = w.x + c * w.r, pz = w.z + s * w.r; this.emit(px, T.height(px, pz) + 0.3, pz, c * 16 * f, rand(1.5, 5) * (0.4 + f), s * 16 * f, { life: rand(0.9, 1.9), size: 0.8, grow: rand(2.4, 4), r: rain ? 0.4 : 0.44, g: rain ? 0.42 : 0.37, b: rain ? 0.44 : 0.29, a: 0.1 + 0.3 * f, drag: 2.6, heat: 0.3 }); } }
+    for (let i = this.trails.length - 1; i >= 0; i--) { const p = this.trails[i]; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.t -= dt; const g = T.height(p.x, p.z);
+      if (p.y < g || p.t < 0) { this.trails.splice(i, 1); this.dust(p.x, g, p.z, 1.6, 2, 0.5); for (let j = 0; j < 4; j++) this.emit(p.x, g + 0.2, p.z, rsym(6), rand(3, 8), rsym(6), { life: 0.5, size: 0.1, r: 6, g: 2.8, b: 0.8, add: 1, up: -13, heat: 1.5, stretch: 0.05, glow: 1 }); if (Math.random() < 0.3) this.fire(p.x, g, p.z, 0.6, rand(6, 14)); continue; }
+      this.sprite(p.x, p.y, p.z, 0.75, 7, 3.4, 1, 1, 0, 0, 0, 0, 1.7); if ((p.e -= dt) <= 0) { p.e = 0.045 / this.mul; this.emit(p.x, p.y, p.z, rsym(0.4), rsym(0.4), rsym(0.4), { life: rand(1.6, 2.8), size: 0.4, grow: 1.5, r: 0.16, g: 0.145, b: 0.13, a: 0.6, drag: 1, heat: 0.95, up: 0.3 }); } }
+  }
+
   explosion(x, y, z, kind, onBuilding) {
     const n = (k) => this.n(k), light = (h, i, l) => this.G.view.light(x, y + h, z, i, l);
     if (kind === 'g25') {
@@ -83,27 +93,30 @@ export class FX {
       for (let i = 0; i < n(2); i++) this.emit(x, y + 0.2, z, rsym(9), rand(5, 13), rsym(9), { life: 0.4, size: 0.07, r: 4, g: 2.2, b: 0.9, add: 1, heat: 1.4, up: -15, drag: 0.6, stretch: 0.05, glow: 1 });
       return;
     }
-    const big = kind === 'g105', K = big ? 1.42 : kind === 'g40' ? 0.72 : 0.42;
-    light(3 * K + 2, big ? 5200 : 2100, big ? 0.7 : 0.38); if (big) { const v = this.G.view, a = this.G.plane.aim, near = clamp(1.4 - Math.hypot(x - a.x, z - a.z) / 60, 0, 1); v.flash = Math.max(v.flash, near); v.dim = Math.max(v.dim, near); } // the camera is dazzled, then takes a moment to recover
+    const big = kind === 'g105', K = big ? 1.8 : kind === 'g40' ? 0.86 : 0.42;
+    light(3 * K + 2, big ? 9000 : 2600, big ? 1.1 : 0.42); if (big) { const v = this.G.view, a = this.G.plane.aim, near = clamp(1.4 - Math.hypot(x - a.x, z - a.z) / 60, 0, 1); v.flash = Math.max(v.flash, near); v.dim = Math.max(v.dim, near); } // the camera is dazzled, then takes a moment to recover
     this.emit(x, y + 1.5 * K, z, 0, 0, 0, { life: big ? 0.16 : 0.1, size: 11 * K, grow: 17 * K, r: 8, g: 5.6, b: 3, add: 1, heat: 2.6, glow: 1 });
-    this.ring(x, y + 0.35, z, 2 * K, 34 * K, big ? 0.42 : 0.28, 0.8, 0.09, 0.2); if (big) this.ring(x, y + 0.3, z, 3, 26, 0.9, 0.35, 0.4, 0.16);
-    for (let i = 0; i < n(13 * K + 3); i++) { // fireball that chokes into black smoke
+if (kind !== 'rocket') { // earth thrown straight up in jets, then it hangs, then it comes back down
+      for (let i = 0; i < n(big ? 34 : 11); i++) { const a = rand(6.28), s = rand(0.5, big ? 9 : 5), up = big ? rand(22, 58) : rand(14, 30); this.emit(x + Math.cos(a) * K, y + 0.5, z + Math.sin(a) * K, Math.cos(a) * s, up, Math.sin(a) * s, { life: big ? rand(2.4, 4.6) : rand(1.4, 2.4), size: 0.9 * K, grow: rand(1.7, 3) * K, r: 0.17, g: 0.14, b: 0.11, a: 0.92, drag: 0.85, up: -13, heat: rand(0.5, 1.1), wind: 0.6, fade: 0.8 }); }
+      for (let i = 0; i < (big ? 9 : 2); i++) { const a = rand(6.28), s = rand(7, big ? 26 : 14); this.trails.push({ x, y: y + 1, z, vx: Math.cos(a) * s, vy: rand(14, big ? 34 : 20), vz: Math.sin(a) * s, t: 6, e: 0 }); } while (this.trails.length > 22) this.trails.shift();
+    }
+    for (let i = 0; i < n(big ? 24 : 13); i++) { // fireball that chokes into black smoke
       const a = rand(6.28), s = rand(2, 13) * K, sz = rand(2.2, 4.2) * K;
       this.emit(x + Math.cos(a) * K, y + rand(0.3, 2) * K, z + Math.sin(a) * K, Math.cos(a) * s, rand(4, 17) * K, Math.sin(a) * s, { life: rand(1.2, 2.7) * (0.5 + K * 0.5), size: sz, grow: sz * 2.4, r: 3.3, g: 1.2, b: 0.26, a: 0.95, add: 1, cool: 0.55, heat: 1.7, drag: 2.6, up: 1.5 });
     }
-    for (let i = 0; i < n(12 * K + 2); i++) { // ground-hugging dust skirt
+    for (let i = 0; i < n(big ? 18 : 10); i++) { // ground-hugging dust skirt
       const a = rand(6.28), s = rand(14, 30) * K; this.emit(x + Math.cos(a) * 2 * K, y + 0.6, z + Math.sin(a) * 2 * K, Math.cos(a) * s, rand(0.5, 2.5), Math.sin(a) * s, { life: rand(2.2, 4.4) * (0.5 + K * 0.5), size: 2.2 * K, grow: rand(5, 8) * K, r: 0.42, g: 0.35, b: 0.27, a: 0.42, drag: 2.4, heat: 0.34, up: 0.15 });
     }
-    for (let i = 0; i < n(big ? 13 : 8 * K); i++) { // the cloud: rolls up, spreads and hangs there, warm at first
+    for (let i = 0; i < n(big ? 14 : 8 * K); i++) { // the cloud: rolls up, spreads and hangs there, warm at first
       const a = rand(6.28), d = rand(3.4) * K, up = i < 5; this.emit(x + Math.cos(a) * d, y + rand(0.8, 3) * K, z + Math.sin(a) * d, Math.cos(a) * rand(1, 7) * K, (up ? rand(6, 12) : rand(1, 4)) * K, Math.sin(a) * rand(1, 7) * K, { life: big ? rand(11, 17) : rand(5, 8) * (0.5 + K * 0.7), size: 2.7 * K, grow: rand(6.5, 10) * K, r: 0.23, g: 0.205, b: 0.18, a: big ? 0.8 : 0.66, drag: 1.25, up: 0.28, heat: big ? 1.15 : 1.0, spin: 0.22, keep: big, big: true, fade: 0.75 }); }
     for (let i = 0; i < n(15 * K); i++) { const a = rand(6.28), s = rand(5, 17) * (0.4 + K * 0.6); // dirt fingers
       this.emit(x, y + 0.3, z, Math.cos(a) * s, rand(12, 27) * (0.4 + K * 0.6), Math.sin(a) * s, { life: rand(0.8, 1.6), size: 0.5 * K + 0.15, grow: 1.5 * K, r: 0.2, g: 0.16, b: 0.12, a: 0.95, drag: 0.5, up: -20, stretch: 0.07, heat: 0.45 }); }
     if (kind !== 'rocket') { // a second, slower ball climbs out of the first, then burning fragments arc away
       for (let i = 0; i < n(big ? 9 : 4); i++) { const sz = rand(1.8, 3) * K; this.emit(x + rsym(1.5 * K), y + 2 * K, z + rsym(1.5 * K), rsym(2.5 * K), rand(12, 20) * K, rsym(2.5 * K), { life: rand(2, 3.4) * (0.6 + K * 0.3), size: sz, grow: sz * 2.6, r: 2.9, g: 1.0, b: 0.2, a: 0.9, add: 1, cool: 0.6, heat: 1.6, drag: 1.7, up: 2 }); }
       for (let i = 0; i < n(big ? 16 : 6); i++) { const a = rand(6.28), s = rand(9, 26) * (0.5 + K * 0.4); this.emit(x, y + 1, z, Math.cos(a) * s, rand(14, 32) * (0.5 + K * 0.35), Math.sin(a) * s, { life: rand(1.4, 2.8), size: 0.3 + 0.1 * K, grow: 0.12, r: 7, g: 3, b: 0.8, add: 1, drag: 0.25, up: -14, stretch: 0.07, heat: 1.8, glow: 1 }); }
-      for (let i = 0; i < (big ? 16 : 6); i++) { const a = rand(6.28), s = rand(4, 15) * (0.5 + K * 0.4); this.G.debris.bit(x, y + 0.5, z, rand(0.15, 0.5), [74, 62, 48], Math.cos(a) * s, rand(8, 20), Math.sin(a) * s, 0.8); }
+      for (let i = 0; i < (big ? 54 : 12); i++) { const a = rand(6.28), s = rand(3, big ? 24 : 13); this.G.debris.bit(x, y + 0.5, z, rand(0.15, big ? 0.85 : 0.5), [74, 62, 48], Math.cos(a) * s, rand(9, big ? 36 : 21), Math.sin(a) * s, 0.8); }
     }
-    for (let i = 0; i < n(26 * K); i++) { const a = rand(6.28), s = rand(8, 34) * (0.4 + K * 0.6); // sparks
+    for (let i = 0; i < n(24 * K); i++) { const a = rand(6.28), s = rand(8, 34) * (0.4 + K * 0.6); // sparks
       this.emit(x, y + 0.6, z, Math.cos(a) * s, rand(5, 28) * (0.4 + K * 0.6), Math.sin(a) * s, { life: rand(0.4, 1.3), size: 0.12, grow: 0.03, r: 6, g: 2.9, b: 0.9, add: 1, drag: 0.8, up: -13, stretch: 0.045, heat: 1.6, glow: 1 }); }
   }
 
@@ -119,6 +132,7 @@ export class FX {
   fire(x, y, z, size, life, follow = null) { const e = { x, y, z, size, life, max: life, t: 0, follow }; if (this.emitters.length > 20) this.emitters.shift(); this.emitters.push(e); return e; }
 
   update(dt) {
+    this.fronts(dt);
     for (let i = this.emitters.length - 1; i >= 0; i--) {
       const e = this.emitters[i]; e.life -= dt; if (e.life <= 0 || e.dead) { this.emitters.splice(i, 1); continue; } if (e.follow) { const t = e.follow(); if (t) { e.x = t.x; e.y = t.y; e.z = t.z; } }
       const k = Math.min(1, e.life / 6 + 0.15); e.t -= dt * this.mul; e.f = (e.f || 0) - dt;
@@ -142,5 +156,5 @@ export class FX {
     this.rings.forEach((r, i) => { r.t += dt; const t = Math.min(1, r.t / r.max), e = 1 - (1 - t) ** 2; this.rp.array.set([r.x || 0, r.y || 0, r.z || 0, t >= 1 ? 0 : lerp(r.r0, r.r1, e)], i * 4); this.rc.array.set([r.bright || 0, r.width || 0.1, 0, (r.alpha || 0) * (1 - t)], i * 4); }); this.rp.needsUpdate = this.rc.needsUpdate = true;
     const v = this.G.view; this.uSun.value.copy(v.sunDir).transformDirection(v.camera.matrixWorldInverse); const nv = v.mode === 2; this.uAmb.value.setScalar(nv ? 0.05 : 0.25);
   }
-  reset() { this.cover = 0; for (const p of this.P) p.life = 0; this.emitters.length = 0; }
+  reset() { this.cover = 0; this.waves.length = this.trails.length = 0; for (const p of this.P) p.life = 0; this.emitters.length = 0; }
 }

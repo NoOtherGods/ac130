@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CFG } from '../config.js';
-import { clamp, rand, vnoise } from '../engine/util.js';
+import { clamp, rand, rsym, vnoise } from '../engine/util.js';
 
 const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), r = new THREE.Vector3(), f = new THREE.Vector3(), e = new THREE.Vector3();
 
@@ -14,6 +14,7 @@ export class Plane {
   drag(dx, dy) { const sp = Math.hypot(dx, dy), g = this.sens * (1 + Math.min(1.5, sp * 0.04)); this.vel.x += dx * g; this.vel.y += dy * g; }
   get sens() { return this.G.settings?.sens ?? 2; }
   shake(k) { this.trauma = Math.min(1, this.trauma + k); }
+  jolt(k) { this.sw = k; this.swt = 0; this.swd = rsym(1); } // the pressure wave rolls through the airframe
   update(dt) {
     this.t += dt; this.angle += dt * Math.PI * 2 / CFG.plane.period; const { radius, altitude } = CFG.plane;
     this.pos.set(Math.cos(this.angle) * radius, altitude + Math.sin(this.t * 0.31) * 3, Math.sin(this.angle) * radius);
@@ -28,7 +29,7 @@ export class Plane {
     this.trauma = Math.max(0, this.trauma - dt * 1.7); this.kick = Math.max(0, this.kick - dt * 6);
     const c = this.G.view.camera; c.position.copy(this.pos); c.fov = this.fov; c.updateProjectionMatrix(); c.up.copy(up); c.lookAt(this.aim);
     const a = this.fov * Math.PI / 180, idle = a * 0.0035, s = a * 0.035 * this.trauma * this.trauma, n = (o, sp) => vnoise(this.t * sp, o) * 2 - 1;
-    c.rotateX(n(1, 5) * idle + n(2, 34) * s + this.kick * a * 0.012); c.rotateY(n(3, 4) * idle + n(4, 31) * s); c.rotateZ(n(5, 1.1) * 0.004 + n(6, 26) * s * 0.4); c.updateMatrixWorld();
+    this.swt = (this.swt || 0) + dt; const j = (this.sw || 0) * Math.exp(-this.swt * 2.6) * Math.sin(this.swt * 10) * a; c.rotateX(j * 0.05); c.rotateZ(j * 0.07 * (this.swd || 0)); c.rotateX(n(1, 5) * idle + n(2, 34) * s + this.kick * a * 0.012); c.rotateY(n(3, 4) * idle + n(4, 31) * s); c.rotateZ(n(5, 1.1) * 0.004 + n(6, 26) * s * 0.4); c.updateMatrixWorld();
   }
   muzzle(out, side) { d.copy(this.aim).sub(this.pos).normalize(); r.crossVectors(d, up).normalize(); f.crossVectors(r, d); return out.copy(this.pos).addScaledVector(r, side).addScaledVector(f, -5).addScaledVector(d, 6); }
 }

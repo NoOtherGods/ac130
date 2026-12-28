@@ -19,7 +19,7 @@ const truck = () => mergeGeometries([tinted(box(2.2, 0.4, 7, 0, 0.95, 0), 58, 60
 const apc = () => { const slab = (w, h, d, x, y, z, k, heat) => { const g = new THREE.BoxGeometry(w, h, d), a = g.attributes.position; for (let i = 0; i < a.count; i++) { if (a.getY(i) > 0) a.setX(i, a.getX(i) * 0.78); if (a.getZ(i) > 0) a.setY(i, a.getY(i) * k); } g.translate(x, y, z); g.computeVertexNormals(); return tinted(g, 78, 84, 70, heat); };
   return mergeGeometries([slab(2.7, 1.25, 4.6, 0, 1.55, -1.1, 1, 0.42), slab(2.7, 1.25, 2.3, 0, 1.55, 2.35, 0.55, 0.46), tinted(box(2.1, 0.1, 1.5, 0.1, 2.22, -2.4), 66, 70, 60, 1.05), tinted(box(2.72, 0.5, 6.4, 0, 1.0, 0), 62, 66, 56, 0.4), tinted(new THREE.CylinderGeometry(0.62, 0.8, 0.6, 8).translate(0, 2.45, 0.2), 74, 80, 66, 0.44), tinted(box(0.14, 0.14, 2.3, 0, 2.5, 1.7), 34, 34, 34, 0.8), ...[2.5, 0.95, -0.95, -2.5].flatMap((z) => [wheel(-1.2, z, 0.56), wheel(1.2, z, 0.56)])]); };
 const ARMOR = { g25: 0.03, g40: 0.24, rocket: 0.2, g105: 1 };
-const KIND = { apc: { hp: 700, hx: 1.35, hy: 0.95, hz: 3.4, cy: 1.4, speed: 7.5, stop: 34, power: 3.2, armor: true, muzzle: 1.3 }, tech: { hp: 250, hx: 1, hy: 0.75, hz: 2.45, cy: 1.0, speed: 13, stop: 38 }, truck: { hp: 380, hx: 1.15, hy: 1.2, hz: 3.5, cy: 1.65, speed: 10.5, stop: 30, load: 6 } };
+const KIND = { apc: { hp: 700, hx: 1.35, hy: 0.95, hz: 3.4, cy: 1.4, speed: 7.5, stop: 34, power: 3.2, armor: true, muzzle: 1.3 }, tech: { hp: 250, hx: 1, hy: 0.75, hz: 2.45, cy: 1.0, speed: 13, stop: 38 }, truck: { hp: 380, hx: 1.15, hy: 1.2, hz: 3.5, cy: 1.65, speed: 10.5, stop: 30, load: 4 } };
 
 export class Vehicles {
   constructor(G) {

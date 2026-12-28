@@ -109,3 +109,5 @@ h2 { margin: 0; font-size: 26px; letter-spacing: .04em; }
 .goal { color: var(--w); }
 .goal::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border: 1.5px solid currentColor; transform: rotate(45deg); box-shadow: 0 0 2px #000; }
 .goal span { position: absolute; left: 11px; top: -7px; }
+#caption.eny b { color: #ffb45e; }
+#caption.eny { font-style: italic; }

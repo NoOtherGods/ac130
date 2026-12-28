@@ -65,5 +65,11 @@ export const LINES = {
   last_run: [['GND', "Barn's right there. Everybody run!"]],
   win_farm: [['GND', "We're inside. Thanks, Nightjar."], ['PIL', "Copy that. Good work, crew."]],
   lose_time: [['NAV', "That's time. The road's closed. They're not getting out."]],
+  awe: [['GND', "Jesus Christ. The ground just jumped."], ['GND', "Holy shit! We felt that in our teeth!"], ['GND', "Oh my God. There's nothing left over there."], ['GND', "That was... okay. Remind me never to piss you off."], ['SEN', "Good God. Look at that."], ['PIL', "Felt that one all the way up here."], ['FCO', "Whole grid square just went away."], ['SEN', "I had a building there a second ago."]],
+  run: [['SEN', "They're running. They're just running."], ['SEN', "He dropped his rifle. He's done."], ['NAV', "They're breaking. Let 'em go or don't, your call."], ['FCO', "Nobody wants any more of that."], ['GND', "They're running! They're actually running!"]],
+  crawl: [['SEN', "Got one crawling."], ['SEN', "One of 'em's still moving. Barely."]],
+  help: [['SEN', "He's going back for his buddy."], ['SEN', "One guy's dragging another one out of there."]],
+  enemy_hit: [['ENY', "What was that? What WAS that?!"], ['ENY', "It's coming from the sky! I can't see it!"], ['ENY', "They're gone! They're all gone!"], ['ENY', "Get out of the open! Get out of the open!"], ['ENY', "I can't hear! I can't hear anything!"], ['ENY', "Where is it? Where is it shooting from?"], ['ENY', "Please. Please, make it stop."]],
+  enemy_run: [['ENY', "Leave it! Leave everything! Run!"], ['ENY', "I'm not staying here to die!"], ['ENY', "Second group, answer me. Anybody. Anybody."]],
 };
-export const SPEAKERS = { FCO: 'FIRE CONTROL', SEN: 'SENSOR', NAV: 'NAV', PIL: 'PILOT', GND: 'COPPER 2' };
+export const SPEAKERS = { ENY: 'INTERCEPT', FCO: 'FIRE CONTROL', SEN: 'SENSOR', NAV: 'NAV', PIL: 'PILOT', GND: 'COPPER 2' };

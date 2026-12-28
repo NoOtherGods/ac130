@@ -17,6 +17,7 @@ A 3D gunship game for iPhone Safari. Three.js + Rapier, no server.
 - `src/engine` rendering, sensors, particles, audio, input, physics, quality governor
 - `src/world` terrain, voxel buildings, debris, props, navigation, the map
 - `src/game` plane, guns, blasts, soldiers, vehicles, mission, radio, HUD
+- `src/game/panic.js` what a blast does to the men it does not kill: thrown, stunned, cowering, running, crawling, rescuing
 
 Maps are plain data in `src/world/maps.js` (buildings, roads, spawn points, landing zone, weather); `G.loadMap(id)` swaps them. Upgrades live in `UPGRADES` in `src/game/mission.js`, the rescue helicopter in `src/game/helicopter.js`, enemy ones in `src/game/choppers.js`.
 

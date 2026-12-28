@@ -38,12 +38,15 @@ export class Debris {
 
   // Voxels a blast removed → a handful of physical chunks, more crumbs, and dust for the rest.
   fromVoxels(b, list, x, y, z, force) {
-    const n = list.length; if (!n) return; const col = [0, 0, 0], nc = Math.min(20, Math.ceil(n * 0.16)), nb = Math.min(42, Math.ceil(n * 0.45)), step = n / (nc + nb);
+    const n = list.length; if (!n) return; const col = [0, 0, 0], nc = Math.min(26, Math.ceil(n * 0.14)), nb = Math.min(70, Math.ceil(n * 0.4)), step = n / (nc + nb);
     for (let k = 0; k < nc + nb; k++) {
       const v = list[Math.min(n - 1, (k * step + Math.random() * step) | 0)], p = b.voxelWorld(v.x, v.y, v.z); b.color(v.m, v.i, col); let dx = p.x - x, dy = p.y - y + 0.6, dz = p.z - z; const d = Math.hypot(dx, dy, dz) + 0.4, f = force * rand(0.35, 1.1) / (0.7 + d * 0.28);
       dx = dx / d * f + rsym(1.5); dy = Math.abs(dy) / d * f * 0.8 + rand(1, 4); dz = dz / d * f + rsym(1.5);
-      if (k < nc) this.chunk(p.x, p.y, p.z, rand(0.35, 0.95), rand(0.3, 0.6), rand(0.35, 0.95), col, dx, dy, dz, rand(6), 7, 0.5); else this.bit(p.x, p.y, p.z, rand(0.12, 0.34), col, dx * 1.4, dy * 1.3, dz * 1.4, 0.45);
+      if (k < nc) this.chunk(p.x, p.y, p.z, rand(0.35, 1.25), rand(0.3, 0.8), rand(0.35, 1.25), col, dx, dy, dz, rand(6), 7, 0.5); else this.bit(p.x, p.y, p.z, rand(0.12, 0.34), col, dx * 1.4, dy * 1.3, dz * 1.4, 0.45);
     }
+  }
+  glass(b, list, x, z, force) { // glittering, cold, thrown away from the blast
+    const n = Math.min(60, list.length), st = list.length / n; for (let k = 0; k < n; k++) { const v = list[(k * st) | 0], p = b.voxelWorld(v.x, v.y, v.z), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) + 1, f = force * rand(0.15, 0.5); this.bit(p.x, p.y, p.z, rand(0.1, 0.28), [205, 222, 228], dx / d * f + rsym(3), rand(1, 7), dz / d * f + rsym(3), 0.42); }
   }
   impulse(x, y, z, r, force) { for (const c of this.chunks) { const t = c.b.translation(), dx = t.x - x, dy = t.y - y + 0.8, dz = t.z - z, d = Math.hypot(dx, dy, dz); if (d > r) continue; const f = force * (1 - d / r) * c.b.mass() * 0.8 / (0.5 + c.vol * 0.4) / (d + 0.3); c.b.applyImpulse({ x: dx * f, y: Math.abs(dy) * f + f * 0.4, z: dz * f }, true); } }
 
@@ -67,7 +70,7 @@ export class Debris {
     const base = C.chunks + C.rubble;
     for (let i = 0; i < C.bits; i++) {
       const b = this.bits[i]; if (!b.on) continue; b.t += dt; b.vy -= 9.81 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.a += b.w * dt; const g = T.height(b.x, b.z) + b.sy * 0.4;
-      if (b.y < g) { b.y = g; if (Math.abs(b.vy) < 1.6) b.on = false; b.vy *= -0.32; b.vx *= 0.55; b.vz *= 0.55; b.w *= 0.5; }
+      if (b.y < g) { b.y = g; if (b.s > 0.5 && b.vy < -9) this.G.fx.dust(b.x, b.y, b.z, 1.1, 1, 0.4); if (Math.abs(b.vy) < 1.6) b.on = false; b.vy *= -0.32; b.vx *= 0.55; b.vz *= 0.55; b.w *= 0.5; }
       qa.setFromAxisAngle(ax.set(b.ax, 0.3, b.az).normalize(), b.a); m4.compose(v3.set(b.x, b.y, b.z), qa, s3.set(b.s, b.sy, b.s)); this.mesh.setMatrixAt(base + i, m4);
     }
     this.mesh.instanceMatrix.needsUpdate = true;

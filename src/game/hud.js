@@ -55,7 +55,7 @@ export class HUD {
   }
   status() {
     const M = this.G.mission; if (M.state === 'idle') return; const E = M.escort; this.set('hname', E ? 'SQUAD' : 'HOUSE'); const t = M.mode === 'story' ? M.left : 0, s = Math.ceil(t); const X = M.phase !== 'hold' && M.mode === 'story'; if (X) { this.set('clock', M.phase === 'inbound' ? 'LANDING' : M.phase === 'boarding' ? `BOARD ${M.aboard}/${M.men}` : 'LIFTING OFF'); this.set('clocksub', `HELICOPTER ${Math.ceil(this.G.helo.hp)}%`); } else this.set('clock', M.mode === 'story' ? `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}` : `WAVE ${Math.max(1, M.wave)}`); if (!X) this.set('clocksub', E ? (E.st === 'hold' ? (E.pin ? 'PINNED' : `HOLDING, ${E.stop.name}`) : E.pin > 0 ? 'PINNED DOWN' : `MOVING TO ${E.stop.name}`) : M.mode === 'story' ? 'EXTRACTION' : M.resting > 0 ? 'STAND BY' : `${M.hostiles} HOSTILE`);
-    const h = Math.max(0, Math.ceil(M.integrity)); if (this.cache.h !== h) { this.cache.h = h; $('hbar').style.transform = `scaleX(${h / 100})`; $('house').classList.toggle('low', h < 35); } this.set('men', `${M.men}${E ? ' OF 4' : ''} MEN  ${M.stats.kills} KILL${M.stats.kills === 1 ? '' : 'S'}`);
+    const h = Math.max(0, Math.ceil(M.integrity)); if (this.cache.h !== h) { this.cache.h = h; $('hbar').style.transform = `scaleX(${h / 100})`; $('house').classList.toggle('low', h < 35); } this.set('men', `${M.men}${E ? ' OF 4' : ''} MEN  ${M.stats.kills} KILL${M.stats.kills === 1 ? '' : 'S'}${M.stats.ran ? `  ${M.stats.ran} RAN` : ''}`);
   }
   update(dt) {
     const G = this.G, W = G.weapons; this.set('vname', MODE_NAMES[G.view.mode]); this.set('zname', CFG.zoomNames[G.plane.zoom]);

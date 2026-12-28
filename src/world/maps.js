@@ -108,15 +108,12 @@ function farm() {
         { x: -86, z: 72, a: 0.5, name: 'TRUCK', min: 14 }, { x: -44.6, z: 39, a: 1.77, name: 'FARMHOUSE', say: 'at_house', min: 32 }, { x: -16, z: 18.8, a: 0.1, name: 'WORKSHOPS', say: 'at_shops', min: 34 }, { x: 21.5, z: 1, a: 1.57, name: 'SILOS', say: 'at_mill', min: 36 }, { x: 39.5, z: -28, a: 0.95, name: 'GREENHOUSES', say: 'at_green', min: 32 }, { x: 84, z: -68, a: 0.35, name: 'BARN' }],
       // when: stop number, + 0.5 means on leaving it. t: seconds after that. from: a point in the woods, or b: building number the men are hiding in.
       waves: [
-        { when: 0, t: 2, foot: 5, from: [-96, 40], say: 'amb_trees' }, { when: 0.5, t: 3, foot: 5, from: [-60, 90] },
-        { when: 1, t: 1, foot: 8, from: [-90, -36], say: 'amb_trees' }, { when: 1, t: 9, foot: 5, b: 3, say: 'amb_cellar' }, { when: 1, t: 12, truck: 1, road: 1, say: 'wave_truck' }, { when: 1.5, t: 2, foot: 5, from: [30, 34], say: 'amb_trees' },
-        { when: 1, t: 20, foot: 8, from: [-60, 90] }, { when: 1, t: 22, foot: 5, from: [-8, -84], rocket: 1 },
-        { when: 2, t: 2, foot: 9, from: [-8, -84] }, { when: 2, t: 19, foot: 8, from: [30, 34], say: 'amb_trees' }, { when: 2, t: 22, tech: 1, road: 1, say: 'wave_tech' }, { when: 2, t: 5, chop: 1, at: [-44, -6], say: 'chop_in' }, { when: 2, t: 13, garr: 3 }, { when: 2.5, t: 1, foot: 6, b: 5, say: 'amb_barn' },
-        { when: 3, t: 1, foot: 9, from: [80, 70], say: 'amb_trees' }, { when: 3, t: 5, tech: 1, road: 2, say: 'wave_tech' }, { when: 3, t: 11, truck: 1, road: 3 }, { when: 3, t: 15, foot: 5, from: [-8, -84], rocket: 1 }, { when: 3.5, t: 0, apc: 1, road: 4, say: 'armor' }, { when: 3.5, t: 3, foot: 6, from: [66, 0] },
-        { when: 3, t: 21, foot: 8, from: [66, 0] }, { when: 3, t: 24, chop: 1, at: [6, -46], say: 'chop_in' },
-        { when: 4, t: 1, foot: 9, from: [104, -30], say: 'amb_trees' }, { when: 4, t: 4, chop: 1, at: [72, 6], say: 'chop_in' }, { when: 4, t: 10, tech: 1, road: 4 }, { when: 4, t: 12, foot: 6, b: 22, say: 'amb_barn' },
-        { when: 4, t: 18, apc: 1, road: 3, say: 'armor' }, { when: 4, t: 20, foot: 9, from: [56, -66] },
-        { when: 4.5, t: 0, foot: 10, from: [56, -66], say: 'last_run' }, { when: 4.5, t: 2, chop: 1, at: [66, -78] }, { when: 4.5, t: 4, foot: 6, from: [100, -96], rocket: 1 }],
+        { when: 0, t: 2, foot: 3, from: [-96, 40], say: 'amb_trees' }, { when: 0.5, t: 3, foot: 3, from: [-60, 90] },
+        { when: 1, t: 1, foot: 5, from: [-90, -36], say: 'amb_trees' }, { when: 1, t: 12, truck: 1, road: 1, say: 'wave_truck' }, { when: 1, t: 18, foot: 4, b: 3, say: 'amb_cellar' }, { when: 1.5, t: 2, foot: 3, from: [30, 34], say: 'amb_trees' },
+        { when: 2, t: 2, foot: 5, from: [-8, -84] }, { when: 2, t: 6, chop: 1, at: [-44, -6], say: 'chop_in' }, { when: 2, t: 15, garr: 2 }, { when: 2, t: 21, tech: 1, road: 1, say: 'wave_tech' }, { when: 2.5, t: 1, foot: 4, b: 5, say: 'amb_barn' },
+        { when: 3, t: 1, foot: 5, from: [80, 70], say: 'amb_trees' }, { when: 3, t: 8, tech: 1, road: 2, say: 'wave_tech' }, { when: 3, t: 17, foot: 4, from: [-8, -84], rocket: 1 }, { when: 3, t: 22, truck: 1, road: 3 }, { when: 3.5, t: 0, apc: 1, road: 4, say: 'armor' }, { when: 3.5, t: 3, foot: 3, from: [66, 0] },
+        { when: 4, t: 1, foot: 5, from: [104, -30], say: 'amb_trees' }, { when: 4, t: 5, chop: 1, at: [72, 6], say: 'chop_in' }, { when: 4, t: 16, foot: 4, b: 22, say: 'amb_barn' }, { when: 4, t: 21, tech: 1, road: 4 },
+        { when: 4.5, t: 0, foot: 6, from: [56, -66], say: 'last_run' }, { when: 4.5, t: 3, chop: 1, at: [66, -78] }, { when: 4.5, t: 5, foot: 3, from: [100, -96], rocket: 1 }],
     },
     env: { night: true, rain: 0.55, mist: 0.8, view: 1 },
   };

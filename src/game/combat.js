@@ -3,7 +3,10 @@ import { rand } from '../engine/util.js';
 
 // One place where any explosion touches the whole world, whoever caused it.
 export class Combat {
-  constructor(G) { this.G = G; }
+  constructor(G) { this.G = G; this.jobs = []; }
+  reset() { this.jobs.length = 0; }
+  later(t, fn) { this.jobs.push({ t, fn }); }
+  update(dt) { for (let i = this.jobs.length - 1; i >= 0; i--) if ((this.jobs[i].t -= dt) <= 0) this.jobs.splice(i, 1)[0].fn(); }
   detonate(x, y, z, id, hit = {}, owner = 'player') {
     const G = this.G, g = CFG.guns[id], k = owner === 'player' ? G.weapons.mods.blast : 1, blast = g.blast * k, carve = g.carve * k; let voxels = 0, house = 0;
     G.structures.near(x, y, z, carve * 2, (b) => { const l = b.carve(x, y, z, carve); voxels += l.length; if (b === G.house) house = l.length; if (l.length) G.nav && (G.nav.dirty = true); G.debris.fromVoxels(b, l, x, y, z, g.push); });
@@ -13,7 +16,11 @@ export class Combat {
     if (wet && y < 0.4) G.fx.splash(x, z, id); else G.fx.explosion(x, y, z, id, hit.kind === 'building');
     if (id !== 'g25' && voxels > 22 && hit.kind === 'building' && Math.random() < (id === 'g105' ? 0.85 : 0.3)) G.fx.fire(x + rand(-1, 1), Math.max(ground + 0.4, y - carve * 0.6), z + rand(-1, 1), id === 'g105' ? 2.4 : 1.4, rand(28, 55));
     if (id === 'g40' && owner === 'player' && !wet) G.weapons.ignite(x, y, z); if (voxels > 6) G.fx.dust(x, y, z, Math.min(5, 1.5 + voxels * 0.012), Math.min(9, 2 + voxels * 0.03));
-    G.plane.shake(g.shake * 0.32);
+    if (id === 'g105' || id === 'g40') { // the pressure wave: glass goes first, then the jolt reaches the aircraft
+      const big = id === 'g105', far = G.plane.pos.distanceTo({ x, y, z }), dl = far / 343 * CFG.soundDelay; G.fx.wave(x, z, blast * (big ? 1.5 : 1.2), big ? 1 : 0.5, wet); G.view.shock(x, y, z, big ? 1 : 0.4, blast * 2.4);
+      G.structures.near(x, y, z, blast, (b) => { const d = Math.max(0, Math.hypot(b.x - x, b.z - z) - b.R * 0.6); this.later(d / 115, () => { const l = b.shatter(x, y, z, blast * 0.95); if (l.length) G.debris.glass(b, l, x, z, g.push); }); });
+      this.later(dl, () => { G.plane.shake(g.shake * 0.55); if (big) G.plane.jolt(1); });
+    } else G.plane.shake(g.shake * 0.32);
     const res = { x, y, z, id, owner, voxels, house, blast, kills: 0, friendly: 0, vehicles: 0, kind: hit.kind };
     G.choppers?.blast(x, y, z, g, blast, res, hit); G.vehicles?.blast(x, y, z, g, blast, k, res, hit); G.soldiers?.blast(x, y, z, g, blast, k, res, hit); G.props?.blast(x, y, z, g, blast);
     if (G.mission?.live && owner === 'player') { // context the radio reacts to

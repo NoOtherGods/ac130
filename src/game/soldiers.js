@@ -4,6 +4,7 @@ import { lambert } from '../engine/sensor.js';
 import { RAPIER, GRP } from '../engine/physics.js';
 import { rand, rsym, clamp, lerp, smooth } from '../engine/util.js';
 
+import { Panic, beaten } from './panic.js';
 export const SIDE = { ENEMY: 0, FRIEND: 1, CIVILIAN: 2 }; // civilians arrive in a later build
 const P = 16, LIVE = 64, RAG = CFG.caps.ragdolls, CORPSE = CFG.caps.corpses, TOTAL = (LIVE + RAG + CORPSE) * P;
 // segments: chest head upperL upperR thighL shinL thighR shinR | rifle pack foreL foreR bootL bootR hat hips. The first eight are ragdoll bodies.
@@ -27,7 +28,7 @@ export class Soldiers {
   count(side) { let n = 0; for (const s of this.list) if (s.side === side) n++; return n; }
 
   spawn(side, x, z, o = {}) {
-    if (!this.free.length) return null; const G = this.G, s = { side, slot: this.free.pop(), x, z, y: G.terrain.height(x, z), yaw: o.yaw ?? rand(6.28), hp: side === SIDE.FRIEND ? 100 : 60, st: 'run', t: 0, ph: rand(1), sp: rand(3.1, 4.4) * (o.speed || 1), v: 0, hold: rand(16, 42), burst: rand(1, 3), rocket: !!o.rocket, pose: 0, off: rsym(0.7), stuck: 0, blink: rand(1.2), leads: 0, build: rand(0.94, 1.07), gait: rand(0.9, 1.12), prone: Math.random() < 0.3, hunch: 0, ...o };
+    if (!this.free.length) return null; const G = this.G, s = { side, slot: this.free.pop(), x, z, y: G.terrain.height(x, z), yaw: o.yaw ?? rand(6.28), hp: side === SIDE.FRIEND ? 100 : 60, st: 'run', t: 0, ph: rand(1), sp: rand(3.1, 4.4) * (o.speed || 1), v: 0, hold: rand(26, 52), burst: rand(1, 3), rocket: !!o.rocket, pose: 0, off: rsym(0.7), stuck: 0, blink: rand(1.2), leads: 0, build: rand(0.94, 1.07), gait: rand(0.9, 1.12), prone: Math.random() < 0.3, hunch: 0, ...o };
     if (side === SIDE.FRIEND) { s.st = 'hold'; s.pose = 1; s.y = o.y ?? s.y; } if (s.rocket) s.hold = rand(38, 52); this.list.push(s); this.paint(s.slot * P, side, s.rocket); if (o.st === 'rope') s.t = 9; if (o.perch) { s.st = 'perch'; s.y = o.y; s.hold = 0; } return s;
   }
   paint(base, side, rocket) {
@@ -40,7 +41,7 @@ export class Soldiers {
     const w = Math.sin(s.ph * 6.283) * Math.min(1, s.v * 2), aim = s.st === 'fire' ? 1 : 0; set(0, 0.02, 0, 0.17); set(1, 0.44, 0, 0.27); set(2, 0.5, 0, 0.3); set(3, 0.72, 0, 0.36);
     for (const [u, f, r] of [[4, 20, -1], [6, 22, 1]]) { const e = 0.62 + r * w * 0.14; set(u, 0.4, r * 0.2, 0.24); set(u + 1, e, r * 0.27, 0.07); set(f, e, r * 0.27, 0.07); set(f + 1, 0.86 + r * w * 0.1, r * 0.07, 0.2); }
     for (const [k, b, r] of [[8, 24, -1], [12, 26, 1]]) { const n = r * w * 0.16; set(k, -0.12, r * 0.1, 0.14); set(k + 1, -0.52 + n, r * (0.22 + Math.abs(n) * 0.5), 0.1); set(k + 2, -0.52 + n, r * (0.22 + Math.abs(n) * 0.5), 0.1); set(k + 3, -0.94 + n, r * 0.3, 0.09); set(b, -0.94 + n, r * 0.3, 0.07); set(b + 1, -1.08 + n, r * 0.35, 0.04); }
-    if (s.rocket) { set(16, 0.05, 0.2, 0.36); set(17, 1.25, 0.18, 0.4); } else { set(16, 0.6, 0.06, 0.24 + aim * 0.06); set(17, 1.3, 0.04, 0.26 + aim * 0.06); } set(18, 0, 0, 0.32); set(19, 0.32, 0, 0.38); set(28, 0.64, 0, 0.4); set(29, 0.75, 0, 0.42); set(30, -0.16, 0, 0.15); set(31, 0.06, 0, 0.18);
+    if (s.unarmed) { set(16, 0, 0, 0.2); set(17, 0, 0, 0.21); } else if (s.rocket) { set(16, 0.05, 0.2, 0.36); set(17, 1.25, 0.18, 0.4); } else { set(16, 0.6, 0.06, 0.24 + aim * 0.06); set(17, 1.3, 0.04, 0.26 + aim * 0.06); } set(18, 0, 0, 0.32); set(19, 0.32, 0, 0.38); set(28, 0.64, 0, 0.4); set(29, 0.75, 0, 0.42); set(30, -0.16, 0, 0.15); set(31, 0.06, 0, 0.18);
   }
   // Where one ankle is, `c` of the way through its own stride. Planted feet travel back at exactly walking speed, so they never slide.
   stride(c, run, m, L, o) {
@@ -63,6 +64,9 @@ export class Soldiers {
     // both hands on the weapon: low ready and swinging with the shoulders while moving, shouldered to fire
     const gx = lerp(0.24 + tw * 0.5, 0.32, aim), gy = lerp(sh - 0.29 - bob * 0.4, sh - 0.02, aim), gr = lerp(-0.02 + tw * 0.8, 0.05, aim); let lf = lean + gx + 0.2, lr = gr - 0.1, lu = gy + 0.01, rf = lean + gx - 0.08, rr = gr + 0.1, ru = gy - 0.05;
     if (s.rocket) { set(16, lean - 0.45, 0.17, sh + 0.08); set(17, lean + 0.75, 0.15, sh + 0.12); lf = lean + 0.36; lr = 0.1; lu = sh + 0.04; rf = lean + 0.12; rr = 0.2; ru = sh + 0.02; } else { set(16, lean + gx - 0.24, gr + 0.08, gy + 0.02 - (1 - aim) * 0.03); set(17, lean + gx + lerp(0.4, 0.54, aim), lerp(gr - 0.24, 0.05, aim), gy + lerp(-0.02, 0.05, aim)); }
+    if (s.arms || s.duck > 0) { const c = (this.clock || 0) * 9 + s.off * 20, k = s.arms; // 1 both hands over the head, 2 one hand to the head, 3 flailing
+      if (k === 3) { const a = Math.sin(c) * 0.3, b = Math.cos(c * 1.15) * 0.3; lf = lean + 0.2 + a; lr = -0.34; lu = sh + 0.22 + b; rf = lean + 0.2 - a; rr = 0.34; ru = sh + 0.22 - b; } else { rf = lean + 0.1; rr = 0.12; ru = sh + 0.38; if (k !== 2) { lf = lean + 0.1; lr = -0.12; lu = sh + 0.38; } else { lf = lean + 0.25; lr = -0.42; lu = sh - 0.1; } } }
+    if (s.unarmed) { set(16, lean, 0, hip); set(17, lean, 0, hip + 0.01); } else if (s.arms) { set(16, lean + 0.12, 0.2, hip + 0.1); set(17, lean + 0.6, 0.1, hip - 0.25); }
     for (const [u, f, r, hf, hr, hu] of [[4, 20, -1, lf, lr, lu], [6, 22, 1, rf, rr, ru]]) { const sf = lean + r * tw, su = sh - 0.03, sr = r * 0.22, ef = (sf + hf) / 2 - 0.05, er = (sr + hr) / 2 + r * 0.1, eu = (su + hu) / 2 - 0.12; set(u, sf, sr, su); set(u + 1, ef, er, eu); set(f, ef, er, eu); set(f + 1, hf, hr, hu); }
     set(18, lean * 0.4 - 0.18, 0, hip + 0.14); set(19, lean - 0.17, 0, sh - 0.02);
     if (s.st === 'rope') { // sliding down a line, legs wrapped
@@ -112,11 +116,15 @@ export class Soldiers {
   blast(x, y, z, g, blast, mul, res, hit) {
     const G = this.G, kr = g.kill * mul;
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const s = this.list[i], dx = s.x - x, dy = s.y + 0.9 - y, dz = s.z - z, d = Math.hypot(dx, dy, dz); if (d > blast * 1.7) continue;
-      let dmg = d < kr ? 999 : d < blast ? 130 * (1 - (d - kr) / (blast - kr)) : 0; if (dmg && d > 1.3 && G.structures.blocked(x, y + 0.5, z, s.x, s.y + 1.1, s.z)) dmg = d < kr * (g.id === 'g40' && G.weapons.mods.air && res.owner === 'player' ? 0.95 : 0.45) ? dmg : dmg * 0.22; if (s.side === SIDE.FRIEND) dmg *= res.owner === 'player' ? 0.75 : 0.16;
+      const s = this.list[i], dx = s.x - x, dy = s.y + 0.9 - y, dz = s.z - z, d = Math.hypot(dx, dy, dz); if (d > blast * 1.7) continue; const alive = s.side === SIDE.ENEMY && !s.perch && s.st !== 'rope' && !s.dead;
+      let dmg = d < kr ? 999 : d < blast ? (g.id === 'g25' ? 34 : g.id === 'g105' ? 95 : 84) * (1 - (d - kr) / (blast - kr)) : 0; if (dmg && d > 1.3 && G.structures.blocked(x, y + 0.5, z, s.x, s.y + 1.1, s.z)) dmg = d < kr * (g.id === 'g40' && G.weapons.mods.air && res.owner === 'player' ? 0.95 : 0.45) ? dmg : dmg * 0.22; if (s.side === SIDE.FRIEND) dmg *= res.owner === 'player' ? 0.75 : 0.16;
       s.hp -= dmg; if (s.hp <= 0) { const f = (g.push * 0.95) / (0.8 + d * 0.16) * rand(0.7, 1.15) * (g.id === 'g25' ? 0.34 : g.id === 'g40' ? 0.72 : 1.05), l = d + 0.4; this.kill(s, dx / l * f, g.id === 'g25' ? rand(0.2, 1.2) : Math.min(12, f * rand(0.5, 0.85) + 1), dz / l * f, res.owner, g.id, clamp(1 - d / (kr * 1.2), 0, 1)); if (s.side === SIDE.FRIEND) res.friendly++; else res.kills++; }
-      else if (s.st === 'perch') { s.burst = Math.max(s.burst, rand(1, 2.5)); } else if (s.side !== SIDE.FRIEND && g.id !== 'g25' ? d < blast * 1.7 : d < 3) { if (s.side !== SIDE.FRIEND && s.st !== 'dive' && Math.random() < 0.75) { s.st = 'dive'; s.t = rand(1, 2.6); } }
+      else if (s.perch) s.burst = Math.max(s.burst, g.id === 'g105' ? rand(4, 8) : rand(1.5, 3)); // heads down
+      else if (alive && g.id !== 'g25') this.panic?.shock(s, x, z, d, 1 - d / (blast * 1.7), g.id, dmg > 32);
+      else if (alive && d < 5) { s.fear = (s.fear || 0) + 0.05; if (dmg > 14 && s.hp < 40 && !beaten(s) && Math.random() < 0.5) this.panic?.set(s, 'crawl'); else if (s.fear > 0.9 && !beaten(s) && s.st !== 'cower') this.panic?.decide(s); else if ((s.st === 'run' || s.st === 'fire') && Math.random() < 0.3) { s.st = 'dive'; s.t = rand(1, 2.4); } }
+      else if (s.side === SIDE.FRIEND && g.id === 'g105') s.duck = rand(1.2, 2.4); // your own side ducks too
     }
+    if (res.kills && g.id !== 'g25') this.panic?.witness(x, z, res.kills);
     if (g.id !== 'g25') for (const r of this.rags) for (const b of r.bodies) { const t = b.translation(), dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, t.y - y, dz); if (d < blast) { const f = g.push * (1 - d / blast) * b.mass(); b.applyImpulse({ x: dx / (d + 0.3) * f, y: f * 0.8, z: dz / (d + 0.3) * f }, true); } }
   }
 
@@ -125,7 +133,7 @@ export class Soldiers {
     for (let i = L.length - 1; i >= 0; i--) {
       const s = L[i]; s.t -= dt;
       if (s.side === SIDE.ENEMY) { if (s.perch) this.perched(s, dt, H); else this.think(s, dt, H); } else if (G.mission.escort) G.mission.escort.man(s, dt, H); else if (s.go) { if (!this.evacuate(s, dt)) continue; } else this.holdFast(s, dt, H); if (s.dead) continue;
-      const want = s.st === 'dive' ? 2 : s.st === 'perch' ? 0.8 : s.st === 'fire' && !s.rocket ? (s.prone ? 2 : 1) : s.side === SIDE.FRIEND && !s.go ? s.stance : 0; s.aimK = lerp(s.aimK || 0, s.st === 'fire' || s.st === 'hold' || s.st === 'perch' ? 1 : 0, Math.min(1, dt * 7)); s.hunch = Math.max(s.side === 0 && s.st === 'run' && s.dist < 34 ? 0.45 : 0, s.hunch - dt * 0.6); s.pose += clamp(want - s.pose, -dt * 5, dt * 6); s.len = lerp(1.35, 2.35, clamp((s.v - 1.2) / 2.2, 0, 1)) * s.gait; s.ph = (s.ph + s.v * dt / (s.len * SC * s.build)) % 1; if (dt > 0) { const a = (s.v - (s.v0 ?? s.v)) / dt, ty = ((s.yaw - (s.yaw0 ?? s.yaw) + Math.PI * 3) % (Math.PI * 2) - Math.PI) / dt, e = Math.min(1, dt * 6); s.acc = lerp(s.acc || 0, a, e); s.roll = lerp(s.roll || 0, clamp(ty * s.v * 0.022, -0.2, 0.2), e); s.v0 = s.v; s.yaw0 = s.yaw; }
+      const want = s.st === 'dive' || s.st === 'down' || s.st === 'crawl' ? 2 : s.st === 'cower' || s.duck > 0 ? 1.15 : s.st === 'help' ? (s.v < 1.6 ? 0.45 : 0) : s.st === 'perch' ? 0.8 : s.st === 'fire' && !s.rocket ? (s.prone ? 2 : 1) : s.side === SIDE.FRIEND && !s.go ? s.stance : 0; s.aimK = lerp(s.aimK || 0, s.st === 'fire' || s.st === 'hold' || s.st === 'perch' ? 1 : 0, Math.min(1, dt * 7)); if (s.duck > 0) s.duck -= dt; s.hunch = Math.max(s.st === 'cower' || s.duck > 0 ? 1 : s.st === 'reel' || s.st === 'help' ? 0.75 : s.side === 0 && s.st === 'run' && s.dist < 34 ? 0.45 : 0, s.hunch - dt * 0.6); s.pose += clamp(want - s.pose, -dt * 5, dt * 6); s.len = lerp(1.35, 2.35, clamp((s.v - 1.2) / 2.2, 0, 1)) * s.gait; s.ph = (s.ph + s.v * dt / (s.len * SC * s.build)) % 1; if (dt > 0) { const a = (s.v - (s.v0 ?? s.v)) / dt, ty = ((s.yaw - (s.yaw0 ?? s.yaw) + Math.PI * 3) % (Math.PI * 2) - Math.PI) / dt, e = Math.min(1, dt * 6); s.acc = lerp(s.acc || 0, a, e); s.roll = lerp(s.roll || 0, clamp(ty * s.v * 0.022, -0.2, 0.2), e); s.v0 = s.v; s.yaw0 = s.yaw; }
       this.joints(s); const b = s.slot * P, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); for (let k = 0; k < P; k++) this.segment(b + k, J[k * 2], J[k * 2 + 1], k, cy, sy);
       if (s.side === SIDE.FRIEND && (G.view.mode === 2 || (G.view.mode === 1 && G.mission.escort))) { const p = (now + s.blink) % 1.15; if (p < 0.13) G.fx.sprite(s.x, s.y + 2.05, s.z, (G.view.mode === 1 ? 0.8 : 1.5) * clamp(G.plane.fov / 11, 0.7, 1.7), 7, 7, 7, 1); } // IR strobe
     }
@@ -137,6 +145,7 @@ export class Soldiers {
   }
 
   think(s, dt, H) {
+    if ((this.panic ||= new Panic(this.G)).update(s, dt)) { if (!s.dead) s.dist = Math.hypot(H.x - s.x, H.z - s.z); return; }
     const G = this.G, dx = H.x - s.x, dz = H.z - s.z, dist = Math.hypot(dx, dz) - H.R * 0.8; let want = 0; s.dist = dist;
     if (s.st === 'rope') { s.v = 0; s.y -= 6.2 * dt; const g = G.terrain.height(s.x, s.z); if (s.y <= g) { s.y = g; s.st = 'run'; s.rope = null; s.hunch = 1; } return; }
     if (s.st === 'dive') { want = s.t < 0.7 ? 0 : 0.5; if (s.t <= 0) { s.st = 'run'; s.hunch = 1; s.hold = Math.max(9, s.hold * 0.85); } }

@@ -12,7 +12,7 @@ export class Audio {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint: 'interactive' }); c.resume();
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9; const comp = c.createDynamicsCompressor(); comp.threshold.value = -13; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22; this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.connect(this.master); this.voice = c.createGain(); this.voice.gain.value = 1.25; this.voice.connect(this.master);
-    this.synth(); this.loop('engine', 0.34); this.rot = this.loop('rotor', 0); this.buzz = this.loop('buzz', 0);
+    this.synth(); this.eng = this.loop('engine', 0.34); this.rot = this.loop('rotor', 0); this.buzz = this.loop('buzz', 0);
     // Valley echo: two seconds of darkening noise. Explosions and the big gun are sent through it.
     const n = (c.sampleRate * 2.6) | 0, ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; lp += (Math.random() * 2 - 1 - lp) * (0.04 + 0.4 * Math.exp(-t * 3)); d[i] = lp * Math.exp(-t * 2.1) * Math.min(1, t * 60) + (Math.abs(t - 0.31 - ch * 0.05) < 0.02 || Math.abs(t - 0.67 + ch * 0.06) < 0.03 ? lp * 1.2 : 0); } }
     this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.9; this.verb.connect(vg); vg.connect(this.sfx);
@@ -84,7 +84,9 @@ export class Audio {
     G.bus.on('fire', ({ id }) => { if (id === 'g25') { if (this.buzz) { const g = this.buzz.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.62, t); g.setTargetAtTime(0, t + 0.075, 0.03); } return; } this.play(id === 'g25' ? 's25' : id === 'g40' ? 's40' : 's105', { gain: id === 'g25' ? 0.5 : id === 'g40' ? 0.9 : 1.35, wet: id === 'g105' ? 0.5 : id === 'g40' ? 0.2 : 0, rate: rand(0.95, 1.05) }); if (id === 'g105') this.play('clunk', { gain: 0.5, delay: 0.9 }); })
       .on('blast', (b) => {
         if (b.id === 'g25') { const t = this.ctx?.currentTime || 0; if (t - this.lastSmall > 0.085) { this.lastSmall = t; this.world('e25', b, G, { gain: 0.42 * zoomGain(), cut: 1500 }); } }
-        else this.world(b.id === 'g105' ? 'e105' : 'e40', b, G, { gain: (b.id === 'g105' ? 1.9 : 1.25) * zoomGain(), cut: b.id === 'g105' ? 620 : 950, wet: b.id === 'g105' ? 0.8 : 0.4, rate: b.id === 'rocket' ? 1.25 : 1 });
+        else { if (b.id === 'g105') { // crack, then the deep body, then dirt and rubble raining down; the engines drop away under it
+          this.world('e40', b, G, { gain: 0.8, cut: 2400, rate: 0.8 }); this.world('e105', b, G, { gain: 1.1, cut: 240, rate: 0.62, wet: 0.9, delay: 0.05 }); this.world('fall', b, G, { gain: 0.5, cut: 1600, delay: 1.5, rate: 0.8 }); if (this.eng) { const e = this.eng.gain, t = this.ctx.currentTime; e.cancelScheduledValues(t); e.setTargetAtTime(0.06, t + 0.1, 0.05); e.setTargetAtTime(0.34, t + 1.1, 0.7); } }
+          this.world(b.id === 'g105' ? 'e105' : 'e40', b, G, { gain: (b.id === 'g105' ? 1.9 : 1.25) * zoomGain(), cut: b.id === 'g105' ? 620 : 950, wet: b.id === 'g105' ? 0.8 : 0.4, rate: b.id === 'rocket' ? 1.25 : 1 }); }
         if (b.voxels > 40) this.world('fall', b, G, { cut: 1300, gain: Math.min(0.8, 0.25 + b.voxels / 500), delay: 0.25 });
       })
       .on('collapse', (c) => { if (c.voxels > 12) this.world('fall', c, G, { cut: 1300, gain: Math.min(1, 0.3 + c.voxels / 400), rate: c.voxels > 200 ? 0.75 : 1 }); })
