@@ -10,13 +10,15 @@ A 3D gunship game for iPhone Safari. Three.js + Rapier, no server.
 ## Tests
 
 - `npm test` drives menus, touch, friendly fire, win/lose and upgrades in headless Chromium.
-- `node test/bot.mjs story 0.45` plays a full mission with a bot of that skill (0 to 1) and reports balance and CPU cost.
+- `node test/bot.mjs story 0.45` plays a full mission with a bot of that skill (0 to 1; add minutes and a map id to choose the map) and reports balance and CPU cost.
 
 ## Code map
 
 - `src/engine` rendering, sensors, particles, audio, input, physics, quality governor
 - `src/world` terrain, voxel buildings, debris, props, navigation, the map
 - `src/game` plane, guns, blasts, soldiers, vehicles, mission, radio, HUD
+
+Maps are plain data in `src/world/maps.js` (buildings, roads, spawn points, landing zone, weather); `G.loadMap(id)` swaps them. Upgrades live in `UPGRADES` in `src/game/mission.js`, the helicopter in `src/game/helicopter.js`.
 
 Room left for later builds: everything that happens is announced on `G.bus` (replays, objectives and scoring can listen); `Combat.detonate` takes an owner, so any side can shoot; `SIDE.CIVILIAN` is reserved in `soldiers.js`; `Mission` holds all the rules, so new mission types replace that one file; `G.timeScale` slows the world for replays.
 

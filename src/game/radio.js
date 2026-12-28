@@ -26,7 +26,7 @@ export class Radio {
     if (this.bin && clip) try { const buf = await a.ctx.decodeAudioData(this.bin.slice(clip[0], clip[0] + clip[1])); if (this.cur !== x) return; const s = this.src = a.ctx.createBufferSource(); s.buffer = buf; s.connect(a.voice); s.start(a.ctx.currentTime + 0.12); a.sfx.gain.setTargetAtTime(0.62, a.ctx.currentTime, 0.08); a.sfx.gain.setTargetAtTime(1, a.ctx.currentTime + dur, 0.25); } catch {}
   }
   attach(bus) {
-    bus.on('strike', () => this.say('strike')).on('view', () => { this.dusty = 0; });
+    bus.on('strike', () => this.say('strike')).on('view', () => { if (this.G.mission.live && this.G.map.env?.dust && this.G.view.mode === 0) this.say('storm', { delay: 1 }); });
     let misses = 0; const G = this.G, m = () => G.mission.live;
     bus.on('blast', (b) => {
       if (b.owner !== 'player' || !m()) return; if (b.friendly) this.say('friendly_kill'); else if (b.nearFriend) this.say('close');
