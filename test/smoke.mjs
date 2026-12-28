@@ -7,7 +7,7 @@ const sheet = () => ev(() => document.body.classList.contains('sheet') && docume
 ok('home screen help', await ev(() => !document.getElementById('install').hidden)); await page.tap('#install'); ok('help opens', (await sheet()) === 'PLAY IT AS AN APP'); await page.tap('#sbtn button'); await page.waitForTimeout(400);
 ok('opens on the farm', await ev(() => G.mapId === 'farm')); await page.tap('[data-map=village]'); await page.waitForFunction(() => G.mapId === 'village' && !G.loading);
 ok('endless starts locked', await ev(() => document.getElementById('endless').disabled));
-await page.tap('#start'); await page.waitForTimeout(150); ok('audio running after tap', await ev(() => G.audio.ctx?.state === 'running')); ok('voice pack loaded', await ev(() => G.radio.bin?.byteLength > 1e5));
+await page.tap('#start'); await page.waitForTimeout(150); ok('audio running after tap', await ev(() => G.audio.ctx?.state === 'running')); await page.waitForTimeout(400); await run(1); await page.waitForTimeout(300); ok('radio scraps decoded', await ev(() => G.radio.buf?.duration > 10), await ev(() => G.radio.buf?.duration));
 
 // two thumbs, then lift only the firing one
 const f = await page.locator('#fire').boundingBox(), fx = f.x + 50, fy = f.y + 50; const a0 = await ev(() => G.plane.aim.x + G.plane.aim.z);

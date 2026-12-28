@@ -1,7 +1,7 @@
 """Performs the radio script with Chatterbox Turbo (MIT). Each crew member's timbre comes from a short
 synthetic blend of Kokoro (Apache 2.0) voices, so no real person's voice is copied. Several takes per line are
 checked with speech recognition and the best is kept.
-usage: python tools/record.py MODELS_DIR TAKES_DIR WORKER WORKERS     (then tools/voices.py packs the winners)
+usage: python tools/record.py MODELS_DIR TAKES_DIR WORKER WORKERS     (then tools/scraps.py cuts them up)
 MODELS_DIR holds cb/ (chatterbox-turbo-ONNX) and k/ (Kokoro-82M-v1.0-ONNX)."""
 import json, pathlib, re, subprocess, sys, zlib, difflib
 import numpy as np, onnxruntime as ort, librosa, soundfile as sf

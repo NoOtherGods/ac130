@@ -26,4 +26,4 @@ Room left for later builds: everything that happens is announced on `G.bus` (rep
 
 ## Credits
 
-Radio voices performed by Chatterbox Turbo (MIT) from synthetic Kokoro (Apache 2.0) reference samples; no real person's voice is copied. Script in `src/game/lines.js`, recorded by `tools/record.py`, packed by `tools/voices.py`. All other sound is synthesised in `src/engine/audio.js`.
+The radio is synthesised static with short, unintelligible scraps of speech in it; captions carry the words. The scraps are cut by `tools/scraps.py` from takes made with Chatterbox Turbo (MIT) from synthetic Kokoro (Apache 2.0) reference samples (`tools/record.py`); no real person's voice is copied. Script in `src/game/lines.js`. All other sound is synthesised in `src/engine/audio.js`.

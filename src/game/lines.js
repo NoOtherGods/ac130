@@ -1,4 +1,4 @@
-// The whole radio script. tools/voices.py reads this file to record it, so captions and audio always match.
+// The whole radio script. Shown as captions; on the air it is mostly static.
 // speaker, text. Speakers: FCO fire control, SEN sensor operator, NAV navigator, PIL pilot, GND squad in the house
 export const LINES = {
   start: [['GND', "Nightjar, Copper Two! We're pinned down in the house, we're cut off. We need everything you've got!"], ['NAV', "Copper Two, Nightjar. We're right above you. Sit tight."]],

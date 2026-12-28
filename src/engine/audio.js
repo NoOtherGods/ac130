@@ -1,7 +1,7 @@
 import { CFG } from '../config.js';
 import { clamp, rand } from './util.js';
 
-// Everything except the voices is synthesised at start-up, so there is nothing to license or download.
+// Everything except the scraps of voice on the radio is synthesised at start-up, so there is nothing to license or download.
 export class Audio {
   constructor() { this.ctx = null; this.buf = {}; this.muted = false; this.lastSmall = 0; }
 
@@ -46,7 +46,13 @@ export class Audio {
     this.make('click', 0.05, (d, sr, n) => { for (let i = 0; i < n; i++) d[i] = Math.sin(i / sr * 6.283 * 1500) * Math.exp(-i / sr * 130) * 0.4; });
     this.make('beep', 0.32, (d, sr, n) => { for (let i = 0; i < n; i++) { const t = i / sr, on = t < 0.09 || (t > 0.14 && t < 0.23); d[i] = on ? Math.sin(t * 6.283 * 980) * 0.3 : 0; } });
     this.make('servo', 0.2, (d, sr, n) => { let a = 0; for (let i = 0; i < n; i++) { const t = i / sr; a += (N() - a) * 0.4; d[i] = (Math.sin(t * 6.283 * (500 + 900 * t)) * 0.16 + a * 0.12) * Math.sin(Math.PI * i / n); } });
-    this.make('static', 1.6, (d, sr, n) => { let a = 0, b = 0, g = 0.5; for (let i = 0; i < n; i++) { if (i % 900 === 0) g = rand(0.25, 1); const w = N(); a += (w - a) * 0.42; b += (a - b) * 0.06; d[i] = (a - b) * g * 0.6; } });
+    // Radio static: hiss that swells in syllables, crackle, dropouts, and a faint off-station whistle. B is the squad's hand radio, much rougher.
+    for (const [name, crack, drop, tone] of [['staticA', 14, 0.12, 0.03], ['staticB', 45, 0.3, 0.05]]) this.make(name, 5, (d, sr, n) => {
+      let a = 0, b = 0, syl = 0, want = 0, next = 0, gate = 1, pop = 0, ph = 0, fade = 0; for (let i = 0; i < n; i++) {
+        if (i >= next) { next = i + sr * rand(0.07, 0.24); want = Math.random() < 0.24 ? 0.12 : rand(0.4, 1); gate = Math.random() < drop ? 0.3 : 1; }
+        const t = i / sr, w = N(); syl += (want * gate - syl) * 0.0022; a += (w - a) * 0.4; b += (a - b) * 0.09; if (Math.random() < crack / sr) pop = rand(0.4, 1) * (Math.random() < 0.5 ? -1 : 1); pop *= 0.965; fade = 0.8 + 0.2 * Math.sin(t * 1.2566 * 3);
+        ph += (1050 + 260 * Math.sin(t * 1.2566) + 90 * Math.sin(t * 1.2566 * 7)) / sr; d[i] = Math.tanh(((a - b) * (0.42 + 0.95 * syl) * fade + pop * 0.5 + Math.sin(ph * 6.283) * tone * (1 - syl)) * 1.1) * 0.6 * Math.min(1, i / 200, (n - i) / 200); }
+    });
     this.make('squelch', 0.13, (d, sr, n) => { let a = 0; for (let i = 0; i < n; i++) { const w = N(); a += (w - a) * 0.5; d[i] = a * 0.8 * (1 - i / n) ** 0.5 * (i / n < 0.12 ? 0.3 : 1); } });
     // Four-engine turboprop drone. Whole cycles per loop so it never clicks.
     // The small gun fires 25 a second, too fast for separate sounds: one loop, switched on while rounds leave.
