@@ -1,12 +1,13 @@
 import { LINES, SPEAKERS } from './lines.js';
 import CLIPS from './voices.json';
+import VOICES from './voices.bin?url'; // hashed file name, so clips and offsets always come from the same build
 import { pick } from '../engine/util.js';
 
 // Seconds before a category may repeat, and how urgent it is (higher interrupts the queue).
 const RULE = { kill: [9, 1], multi: [7, 2], vehicle: [4, 3], miss: [12, 1], building: [16, 1], danger: [13, 5], close: [9, 6], friendly_kill: [3, 9], friendly_down: [7, 6], near_house: [18, 5], rocket: [14, 4], occluded: [24, 1], thanks: [30, 1], dismount: [14, 3], gun105: [22, 1], house_60: [999, 5], house_30: [999, 6], clear: [20, 3] };
 
 export class Radio {
-  constructor(G) { this.G = G; this.q = []; this.last = {}; this.busy = 0; this.t = 0; this.bag = {}; this.el = document.getElementById('caption'); fetch('./voices.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { this.bin = b; }).catch(() => {}); }
+  constructor(G) { this.G = G; this.q = []; this.last = {}; this.busy = 0; this.t = 0; this.bag = {}; this.el = document.getElementById('caption'); fetch(VOICES).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { this.bin = b; }).catch(() => {}); }
   reset() { this.q.length = 0; this.last = {}; this.hush(); }
   hush() { this.busy = 0; try { this.src?.stop(); this.bed?.stop(); } catch {} this.el.classList.remove('on'); }
   // Say a random line from a category, or every line of it in order with all=true.

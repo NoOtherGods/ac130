@@ -1,6 +1,6 @@
 """Packs the takes chosen by tools/record.py for the game, adding the radio sound.
 usage: python tools/voices.py TAKES_DIR
-Writes public/voices.bin (MP3 clips back to back) and src/game/voices.json ({line: [[offset, bytes, seconds], ...]})."""
+Writes src/game/voices.bin (MP3 clips back to back) and src/game/voices.json ({line: [[offset, bytes, seconds], ...]})."""
 import json, pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent; takes = pathlib.Path(sys.argv[1])
 lines = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', f"import {{LINES}} from '{root}/src/game/lines.js'; console.log(JSON.stringify(LINES))"]))
@@ -15,5 +15,5 @@ for key, items in lines.items():
         graph = f"[0:a]loudnorm=I=-18:TP=-2:LRA=11,aresample=24000,{fx}[v];anoisesrc=d={sec:.2f}:c=pink:a={hiss},highpass=f=600[n];[v][n]amix=inputs=2:normalize=0,alimiter=limit=0.85"
         mp3 = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-filter_complex', graph, '-ac', '1', '-ar', '24000', '-b:a', '48k', '-write_xing', '0', '-map_metadata', '-1', '-f', 'mp3', '-'], stdout=subprocess.PIPE, check=True).stdout
         index[key].append([len(blob), len(mp3), round(sec, 2)]); blob += mp3
-(root / 'public/voices.bin').write_bytes(blob); (root / 'src/game/voices.json').write_text(json.dumps(index, separators=(',', ':')))
+(root / 'src/game/voices.bin').write_bytes(blob); (root / 'src/game/voices.json').write_text(json.dumps(index, separators=(',', ':')))
 print(len(blob) // 1024, 'KB', round(sum(c[2] for v in index.values() for c in v)), 'seconds')
