@@ -22,4 +22,4 @@ Room left for later builds: everything that happens is announced on `G.bus` (rep
 
 ## Credits
 
-Radio voices generated with Piper from the LibriTTS-R dataset (CC BY 4.0). Script in `src/game/lines.js`, recorded by `tools/voices.py`. All other sound is synthesised in `src/engine/audio.js`.
+Radio voices performed by Chatterbox Turbo (MIT) from synthetic Kokoro (Apache 2.0) reference samples; no real person's voice is copied. Script in `src/game/lines.js`, recorded by `tools/record.py`, packed by `tools/voices.py`. All other sound is synthesised in `src/engine/audio.js`.

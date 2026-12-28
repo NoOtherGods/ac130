@@ -9,8 +9,8 @@ export class Plane {
   constructor(G) { this.G = G; this.angle = 0.6; this.pos = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.vel = { x: 0, y: 0 }; this.zoom = 0; this.fov = CFG.zooms[0]; this.trauma = 0; this.t = 0; this.locked = 0; this.kick = 0; }
   reset() { this.angle = rand(6.28); this.aim.set(0, 0, 0); this.vel.x = this.vel.y = 0; this.zoom = 0; }
   // dx, dy in CSS pixels of thumb travel
-  drag(dx, dy) { const sp = Math.hypot(dx, dy), g = this.sens * (1 + Math.min(1.1, sp * 0.03)); this.vel.x += dx * g; this.vel.y += dy * g; }
-  get sens() { return this.G.settings?.sens ?? 1.25; }
+  drag(dx, dy) { const sp = Math.hypot(dx, dy), g = this.sens * (1 + Math.min(1.5, sp * 0.04)); this.vel.x += dx * g; this.vel.y += dy * g; }
+  get sens() { return this.G.settings?.sens ?? 2; }
   shake(k) { this.trauma = Math.min(1, this.trauma + k); }
   update(dt) {
     this.t += dt; this.angle += dt * Math.PI * 2 / CFG.plane.period; const { radius, altitude } = CFG.plane;

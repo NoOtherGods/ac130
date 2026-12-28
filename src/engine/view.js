@@ -18,7 +18,7 @@ void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
   gl_FragColor = vec4(c, 1.0); }`;
 
 const finalFS = `precision highp float; varying vec2 vUv;
-uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uMode, uTime, uGlitch, uFlash, uBloom, uZoom;
+uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uZoom;
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec2 uv = vUv; float t = floor(uTime * 24.0);
@@ -28,6 +28,8 @@ void main(){
   uv.x += (h12(vec2(floor(uv.y * 240.0), t)) - 0.5) * 0.0007;
   vec3 c = texture2D(tSrc, uv).rgb;
   vec3 b = uBloom > 0.5 ? texture2D(tBloom, uv).rgb : vec3(0.0);
+  // our own muzzle flash, licking up from below the lens
+  float mz = uMuzzle * exp(-dot((vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6), (vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6)) * 5.0); c += mz * vec3(1.5, 1.0, 0.55);
   vec2 cell = floor(uv * uRes);
   float g = h12(cell + mod(t, 61.0) * 17.0) + h12(floor(cell * 0.5) + mod(t, 53.0) * 11.0) - 1.0;
   float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 1.15;
@@ -66,7 +68,7 @@ export class View {
     r.info.autoReset = false;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(CFG.zooms[0], 2, 20, 1500);
-    this.mode = MODE.TV; this.glitch = 0; this.flash = 0; this.frame = 0; this.tier = 0;
+    this.mode = MODE.TV; this.glitch = 0; this.flash = 0; this.muzzle = 0; this.frame = 0; this.tier = 0;
 
     this.sunDir = new THREE.Vector3(-0.62, 0.52, 0.48).normalize();
     const sun = this.sun = new THREE.DirectionalLight(0xffdcb0, 2.7);
@@ -85,7 +87,7 @@ export class View {
     this.mBright = m(brightFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uKnee: { value: 0.9 } });
     this.mBlur = m(blurFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() } });
     this.mFinal = m(finalFS, { tSrc: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uMode: U.uMode,
-      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uBloom: { value: 1 }, uZoom: { value: 0 } });
+      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uZoom: { value: 0 } });
     this.setTier(0);
   }
 
@@ -121,7 +123,7 @@ export class View {
     this.sun.color.set(nv ? 0xffffff : 0xffdcb0);
     const f = th ? 0x3a3a3a : nv ? 0x202020 : 0x8f8f88;
     this.scene.fog.color.set(f); this.scene.background.set(f);
-    this.mBright.uniforms.uKnee.value = th ? 0.75 : nv ? 0.55 : 0.95;
+    this.mBright.uniforms.uKnee.value = th ? 0.6 : nv ? 0.55 : 0.95;
   }
 
   // Short-lived explosion light, reusing the dimmer of the two slots.
@@ -132,7 +134,7 @@ export class View {
 
   update(dt) {
     this.glitch = Math.max(0, this.glitch - dt * 4.5);
-    this.flash = Math.max(0, this.flash - dt * 7);
+    this.flash = Math.max(0, this.flash - dt * 7); this.muzzle = Math.max(0, this.muzzle - dt * 9);
     for (const l of this.lights) {
       if (l.userData.life > 0) { l.userData.life -= dt; const t = Math.max(0, l.userData.life / l.userData.max); l.intensity = l.userData.peak * t * t; } else l.intensity = 0;
     }
@@ -164,7 +166,7 @@ export class View {
       }
     }
     f.tSrc.value = this.rt.texture; f.tBloom.value = this.b1.texture; f.uBloom.value = this.q.bloom ? 1 : 0;
-    f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash;
+    f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash; f.uMuzzle.value = this.muzzle;
     this.pass(this.mFinal, null);
   }
 }

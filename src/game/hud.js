@@ -16,18 +16,32 @@ export class HUD {
   constructor(G) {
     this.G = G; this.t = 0; this.cache = {}; this.buttons = {};
     for (const id of ['g105', 'g40', 'g25']) { const b = document.createElement('button'); b.className = 'btn gun'; b.innerHTML = `<b>${CFG.guns[id].name}</b><span></span><i></i>`; $('guns').append(b); tap(b, () => G.weapons.select(id)); this.buttons[id] = { b, n: b.querySelector('span'), bar: b.querySelector('i') }; }
-    this.mk = Array.from({ length: 5 }, () => { const m = document.createElement('div'); m.className = 'mk'; m.innerHTML = '<svg viewBox="-10 -10 20 20"><path d="M9 0L-5 6.5V-6.5Z"/></svg><span></span>'; $('marks').append(m); return m; });
+    this.mk = Array.from({ length: 6 }, () => { const m = document.createElement('div'); m.className = 'mk'; m.innerHTML = '<svg viewBox="-10 -10 20 20"><path d="M9 0L-5 6.5V-6.5Z"/></svg><span></span>'; $('marks').append(m); return m; });
+    this.bx = Array.from({ length: 12 }, () => { const m = document.createElement('div'); m.className = 'bx'; m.append(document.createElement('span')); $('boxes').append(m); return m; }); this.groups = []; this.gt = 0;
     tap('view', () => G.cycleView()); tap('zoom', () => G.cycleZoom()); tap('fps', () => G.toggleFps());
     G.bus.on('gun', () => this.gun()); this.gun();
   }
   gun() { const c = this.G.weapons.cur; $('reticle').innerHTML = RETICLES[c]; for (const id in this.buttons) this.buttons[id].b.classList.toggle('sel', id === c); }
   set(id, v) { if (this.cache[id] !== v) { this.cache[id] = v; $(id).textContent = v; } }
   hit(kind) { const m = $('hitmark'); m.setAttribute('class', kind); void m.getBoundingClientRect(); m.classList.add('go'); }
+  // The sensor operator's marks: one box per cluster of men or vehicle, dimmed while a building hides it.
+  cluster() {
+    const G = this.G, H = G.house, out = []; for (const s of G.soldiers.list) { if (s.side !== 0) continue; let g = out.find((o) => Math.hypot(o.x - s.x, o.z - s.z) < 9); if (!g) out.push(g = { m: [], x: s.x, z: s.z }); g.m.push(s); if (s.rocket) g.rocket = true; }
+    for (const v of G.vehicles.list) if (!v.dead) out.push({ m: [v], x: v.x, z: v.z, tag: v.kind === 'tech' ? 'GUN' : 'TRUCK' });
+    for (const g of out) { let x = 0, z = 0; for (const s of g.m) { x += s.x; z += s.z; } g.x = x / g.m.length; g.z = z / g.m.length; g.gap = Math.hypot(g.x - H.x, g.z - H.z); g.near = g.gap < 17; const p = G.plane.pos; g.hid = g.m.every((s) => G.structures.blocked(p.x, p.y, p.z, s.x, (s.y || 0) + 1.2, s.z)); } out.sort((a, b) => a.gap - b.gap); this.groups = out;
+  }
+  boxes(dt) {
+    const G = this.G; if ((this.gt -= dt) <= 0) { this.gt = 0.22; if (G.mission.live) this.cluster(); else this.groups = []; } const c = G.view.camera, w = G.view.w, h = G.view.h, v = (this._w ||= c.position.clone()); let n = 0;
+    if (G.settings.boxes) for (const g of this.groups) {
+      if (n >= this.bx.length) break; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, k = 0; for (const s of g.m) { if (s.dead) continue; k++; for (const u of [0.1, 2]) { v.set(s.x, (s.y || 0) + u, s.z).project(c); const x = (v.x + 1) * w / 2, y = (1 - v.y) * h / 2; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } if (!k || x1 < 0 || x0 > w || y1 < 0 || y0 > h) continue;
+      const pad = g.tag ? 15 : 8, W = Math.max(24, x1 - x0 + pad * 2), T = Math.max(22, y1 - y0 + pad * 1.4), b = this.bx[n++], label = g.tag || (g.rocket ? 'ROCKET' : k > 2 ? String(k) : ''); b.className = 'bx on' + (g.near ? ' near' : '') + (g.hid ? ' hid' : ''); b.style.transform = `translate(${((x0 + x1 - W) / 2).toFixed(1)}px,${((y0 + y1 - T) / 2).toFixed(1)}px)`; b.style.width = W.toFixed(0) + 'px'; b.style.height = T.toFixed(0) + 'px'; if (b.firstChild.textContent !== label) b.firstChild.textContent = label;
+    } for (; n < this.bx.length; n++) if (this.bx[n].className !== 'bx') this.bx[n].className = 'bx';
+  }
   // Edge arrows for the house and enemy vehicles when they are off screen.
   marks() {
     const G = this.G, c = G.view.camera, w = G.view.w, h = G.view.h, v = (this._v ||= c.position.clone()); let n = 0; const put = (x, y, z, label, cls) => {
       if (n >= this.mk.length) return; v.set(x, y, z).project(c); if (Math.abs(v.x) < 0.94 && Math.abs(v.y) < 0.92) return; const px = v.x * w / 2, py = -v.y * h / 2, k = Math.min((w / 2 - 78) / Math.abs(px || 1), (h / 2 - 34) / Math.abs(py || 1)), m = this.mk[n++]; m.className = 'mk on ' + cls; m.style.transform = `translate(${w / 2 + px * k}px,${h / 2 + py * k}px)`; m.firstChild.style.transform = `rotate(${Math.atan2(py, px)}rad)`; if (m.lastChild.textContent !== label) m.lastChild.textContent = label; };
-    if (G.mission.live) { put(G.house.x, 4, G.house.z, 'HOUSE', 'fr'); for (const o of G.vehicles.list) if (!o.dead) put(o.x, 1, o.z, o.kind === 'tech' ? 'GUN' : 'TRUCK', 'en'); } for (; n < this.mk.length; n++) this.mk[n].className = 'mk';
+    if (G.mission.live) { put(G.house.x, 4, G.house.z, 'HOUSE', 'fr'); for (const g of this.groups) if (g.tag || g.m.length > 2 || g.near) put(g.x, 1, g.z, g.tag || (g.rocket ? 'ROCKET' : `${g.m.length} MEN`), g.near ? 'nr' : 'en'); } for (; n < this.mk.length; n++) this.mk[n].className = 'mk';
   }
   status() {
     const M = this.G.mission; if (M.state === 'idle') return; const t = M.mode === 'story' ? M.left : 0, s = Math.ceil(t); this.set('clock', M.mode === 'story' ? `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}` : `WAVE ${Math.max(1, M.wave)}`); this.set('clocksub', M.mode === 'story' ? 'EXTRACTION' : M.resting > 0 ? 'STAND BY' : `${M.hostiles} HOSTILE`);
@@ -36,7 +50,7 @@ export class HUD {
   update(dt) {
     const G = this.G, W = G.weapons; this.set('vname', MODE_NAMES[G.view.mode]); this.set('zname', CFG.zoomNames[G.plane.zoom]);
     for (const id in this.buttons) { const s = W.state[id], u = this.buttons[id], g = CFG.guns[id], k = s.reload > 0 ? 1 - s.reload / W.reloadTime(id) : s.ammo / g.rounds, w = Math.round(k * 50) * 2; if (u.w !== w) { u.w = w; u.bar.style.transform = `scaleX(${w / 100})`; } const t = s.reload > 0 ? s.reload.toFixed(0) + 's' : String(s.ammo); if (u.t !== t) { u.t = t; u.n.textContent = t; } const r = s.reload > 0; if (u.r !== r) { u.r = r; u.b.classList.toggle('rel', r); } }
-    this.marks(); if ((this.t -= dt) > 0) return; this.t = 0.12; this.status(); const p = G.plane, az = ((p.angle * 180 / Math.PI) % 360 + 360) % 360, s = W.state[W.cur];
+    this.boxes(dt); this.marks(); if ((this.t -= dt) > 0) return; this.t = 0.12; this.status(); const p = G.plane, az = ((p.angle * 180 / Math.PI) % 360 + 360) % 360, s = W.state[W.cur];
     this.set('tele', `ALT ${Math.round(p.pos.y * 32.8 / 10) * 10 + 4000}  HDG ${String(Math.round((az + 90) % 360)).padStart(3, '0')}\nRNG ${Math.round(p.pos.distanceTo(p.aim))}M  ELV ${Math.round(Math.asin(p.pos.y / p.pos.distanceTo(p.aim)) * 57.3)}`);
     this.set('tof', s.reload > 0 ? 'RELOADING' : `TOF ${W.tof().toFixed(1)}`); $('tof').classList.toggle('warn', s.reload > 0);
     $('compass').style.transform = `rotate(${-az}deg)`;

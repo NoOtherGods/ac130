@@ -6,19 +6,19 @@ export const CFG = {
   zooms: [22, 11, 5.5],  // vertical FOV in degrees
   zoomNames: ['1x', '2x', '4x'],
   physics: { step: 1 / 60, maxSub: 2, gravity: -9.81 },
-  caps: { chunks: 110, rubble: 420, bits: 420, particles: 900, ragdolls: 9, corpses: 48 },
+  caps: { chunks: 110, rubble: 420, bits: 420, particles: 1200, ragdolls: 9, corpses: 48 },
   soundDelay: 0.42,      // fraction of true speed-of-sound delay
   guns: {
-    g25:  { id: 'g25',  name: '25MM',  rounds: 60, rate: 0.082, reload: 3.2, speed: 720, spread: 1.0,
-            blast: 2.4, kill: 1.5, damage: 70, carve: 0.62, push: 4, crater: 0, shake: 0.10, auto: true },
-    g40:  { id: 'g40',  name: '40MM',  rounds: 5,  rate: 0.34,  reload: 3.4, speed: 330, spread: 0.7,
-            blast: 7.5, kill: 3.6, damage: 190, carve: 1.55, push: 9, crater: 0.55, shake: 0.35, auto: true },
-    g105: { id: 'g105', name: '105MM', rounds: 1,  rate: 0.5,   reload: 6.0, speed: 235, spread: 0,
-            blast: 17, kill: 9, damage: 900, carve: 3.9, push: 17, crater: 1.7, shake: 1.0, auto: false },
+    g25:  { id: 'g25',  name: '25MM',  rounds: 75, rate: 0.075, reload: 2.7, speed: 760, spread: 0.85,
+            blast: 3.2, kill: 2.1, damage: 85, carve: 0.8, push: 6, crater: 0, shake: 0.14, auto: true },
+    g40:  { id: 'g40',  name: '40MM',  rounds: 6,  rate: 0.3,   reload: 3.0, speed: 340, spread: 0.55,
+            blast: 9, kill: 4.6, damage: 240, carve: 1.95, push: 12, crater: 0.8, shake: 0.5, auto: true },
+    g105: { id: 'g105', name: '105MM', rounds: 1,  rate: 0.5,   reload: 5.2, speed: 245, spread: 0,
+            blast: 21, kill: 11, damage: 900, carve: 4.7, push: 22, crater: 2.2, shake: 1.6, auto: false },
     // enemy weapon: same blast code, not selectable
     rocket: { id: 'rocket', name: 'ROCKET', blast: 4, kill: 1.6, damage: 60, carve: 1.25, push: 7, crater: 0.3, shake: 0 },
   },
-  dangerClose: { g25: 9, g40: 17, g105: 30 },
+  dangerClose: { g25: 9, g40: 19, g105: 34 },
   // Quality tiers; the governor walks down this list when frames are late.
   tiers: [
     { name: 'HIGH', scale: 1.6, msaa: 4, shadow: 2048, shadowEvery: 1, bloom: true,  fx: 1.0 },

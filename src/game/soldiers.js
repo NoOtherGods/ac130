@@ -10,7 +10,7 @@ const P = 10, LIVE = 58, RAG = CFG.caps.ragdolls, CORPSE = CFG.caps.corpses, TOT
 const W = [0.23, 0.125, 0.072, 0.072, 0.098, 0.078, 0.098, 0.078, 0.038, 0.15], DP = [0.15, 0.13, 0.072, 0.072, 0.098, 0.078, 0.098, 0.078, 0.05, 0.1];
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), Y = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(), S3 = new THREE.Vector3(), out = { x: 0, z: 0 };
 const J = Array.from({ length: P * 2 }, () => new THREE.Vector3()); // segment end points in world space
-const SC = 1.12;
+let SC = 1.12; // grows as the gunner zooms out so men never shrink to a speck
 
 export class Soldiers {
   constructor(G) {
@@ -85,7 +85,7 @@ export class Soldiers {
   }
 
   update(dt) {
-    const G = this.G, H = G.house, L = this.list, now = (this.clock = (this.clock || 0) + dt);
+    SC = 1.12 + 0.5 * clamp((this.G.plane.fov - 6) / 16, 0, 1); const G = this.G, H = G.house, L = this.list, now = (this.clock = (this.clock || 0) + dt);
     for (let i = L.length - 1; i >= 0; i--) {
       const s = L[i]; s.t -= dt;
       if (s.side === SIDE.ENEMY) this.think(s, dt, H); else this.holdFast(s, dt, H); if (s.dead) continue;

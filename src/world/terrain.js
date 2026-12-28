@@ -85,7 +85,7 @@ export class Terrain {
         vec4 n1 = texture2D(tNoise, vW.xz * 0.021), n2 = texture2D(tNoise, vW.xz * 0.16);
         float det = 0.62 + 0.42 * n1.r + 0.34 * n2.g * (0.6 + n1.b);
         diffuseColor.rgb *= det;
-        heat = 0.12 + diffuseColor.g * 0.62 + (n1.r - 0.5) * 0.09;
+        heat = 0.09 + diffuseColor.g * 0.52 + (n1.r - 0.5) * 0.09;
         ${damage ? `vec2 dm = texture2D(tDmg, vW.xz / ${S.toFixed(1)} + 0.5).rg;
         float sc = clamp(dm.r * 1.5 + (n2.g - 0.5) * 0.9 * smoothstep(0.02, 0.3, dm.r), 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.030, 0.026) * (0.6 + n2.g), sc * 0.88);

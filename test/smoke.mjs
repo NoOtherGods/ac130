@@ -4,6 +4,7 @@ const { page, errors, run, close } = await open(); let bad = 0; const ev = (f, a
 const ok = (name, v, info = '') => { console.log(v ? 'ok  ' : 'FAIL', name, info); if (!v) bad++; }, snap = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 const cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
 const sheet = () => ev(() => document.body.classList.contains('sheet') && document.getElementById('shead').textContent);
+ok('home screen help', await ev(() => !document.getElementById('install').hidden)); await page.tap('#install'); ok('help opens', (await sheet()) === 'PLAY IT AS AN APP'); await page.tap('#sbtn button'); await page.waitForTimeout(400);
 ok('endless starts locked', await ev(() => document.getElementById('endless').disabled));
 await page.tap('#start'); await page.waitForTimeout(150); ok('audio running after tap', await ev(() => G.audio.ctx?.state === 'running')); ok('voice pack loaded', await ev(() => G.radio.bin?.byteLength > 1e5));
 
@@ -20,7 +21,7 @@ const tof = await ev(() => { const W = G.weapons, r = {}; for (const id of W.ids
 const occ = await ev(() => { const b = G.structures.list[2], p = G.plane, res = []; for (const a of [0, Math.PI]) { const dx = 7.5 * Math.cos(a), px = b.x + Math.cos(0) * 250, pz = b.z; const tx = b.x - 9, tz = b.z; res.push(!!G.structures.raycast(a ? b.x - 250 : px, 185, pz, tx, 0.5, tz)); } return res; }); ok('building blocks from one side only', occ[0] && !occ[1], JSON.stringify(occ));
 
 // danger close and friendly fire
-await ev(() => { G.radio.reset(); G.radio.log = []; G.plane.aim.set(9, 0, 9); G.weapons.state.g40 = { ammo: 5, cool: 0, reload: 0 }; G.weapons.fire('g40'); }); await run(2, false); ok('danger close warning', await ev(() => G.radio.log.some((l) => /danger close|Careful/.test(l))));
+await ev(() => { G.radio.reset(); G.radio.log = []; G.plane.aim.set(9, 0, 9); G.weapons.state.g40 = { ammo: 5, cool: 0, reload: 0 }; G.weapons.fire('g40'); }); await run(2, false); ok('danger close warning', await ev(() => G.radio.log.some((l) => /danger close|careful/i.test(l))));
 await ev(() => { const s = G.soldiers.list.find((s) => s.side === 1); G.combat.detonate(s.x, s.y + 0.5, s.z, 'g25', { kind: 'building' }); }); await run(1.5, false); const ff = await ev(() => [G.mission.stats.ff, G.mission.men, G.radio.log.some((l) => /Check fire|Cease fire/.test(l))]); ok('friendly fire kills and is called out', ff[0] > 0 && ff[1] < 6 && ff[2], JSON.stringify(ff));
 
 // pause
@@ -28,10 +29,14 @@ await page.tap('#pause'); ok('pause sheet', (await sheet()) === 'PAUSED'); await
 
 // win → endless unlock → upgrade
 await ev(() => { G.mission.t = 269.9; }); await run(8, false); ok('win screen', (await sheet()) === 'EXTRACTION COMPLETE', await page.textContent('#stext')); await snap('win'); await page.tap('#sbtn button:nth-child(1)'); await page.waitForTimeout(80); ok('endless starts', await ev(() => G.mission.live && G.mission.mode === 'endless' && G.mission.men === 6)); ok('unlock is saved', await ev(() => JSON.parse(localStorage.gunship).endless));
+ok('unlock carried in address', await ev(() => location.search === '?endless'));
 ok('world rebuilt', await ev(() => G.structures.list.every((b) => b.count === b.total) && G.debris.chunks.length === 0));
 await run(20, false); await ev(() => { G.mission.queue.length = 0; for (const s of [...G.soldiers.list]) if (!s.side) G.soldiers.kill(s, 0, 2, 0); for (const v of G.vehicles.list) if (!v.dead) G.vehicles.destroy(v, v.x + 1, 0, v.z, { push: 9, id: 'g40' }, 1); }); await run(1); ok('upgrade offered', /CLEARED/.test(await sheet())); await snap('upgrade'); const before = await ev(() => G.weapons.reloadTime('g105')); await page.tap('#sbtn button:nth-child(1)'); ok('reload upgrade works', await ev((b) => G.weapons.reloadTime('g105') < b, before)); await run(10, false); ok('next wave comes', await ev(() => G.mission.wave === 2));
 
 // three friendly kills end the run
 await ev(() => { for (const s of G.soldiers.list.filter((s) => s.side === 1).slice(0, 3)) G.soldiers.kill(s, 0, 1, 0, 'player'); }); await run(6.5, false); ok('fratricide fails mission', (await sheet()) === 'RELIEVED OF DUTY'); await page.tap('#sbtn button:nth-child(1)');
 const bodies = []; for (let i = 0; i < 3; i++) { await ev(() => { G.mission.start('story'); }); bodies.push(await ev(() => G.physics.world.bodies.len() + ':' + G.physics.world.colliders.len())); } ok('no physics leak on restart', new Set(bodies).size === 1, bodies.join(' '));
+// installed app: separate storage, no browser bar
+const app = await page.context().browser().newContext({ viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true }), p2 = await app.newPage(); await p2.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true })); await p2.goto(page.url()); await p2.waitForSelector('body.ready');
+ok('app keeps endless, hides install help', await p2.evaluate(() => !document.getElementById('endless').disabled && document.getElementById('install').hidden)); const man = await p2.evaluate(async () => (await fetch(document.querySelector('[rel=manifest]').href)).json()); ok('manifest opens standalone at this address', man.display === 'standalone' && !man.start_url);
 ok('no console errors', !errors.length, errors.slice(0, 4).join(' | ')); await close(); console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);

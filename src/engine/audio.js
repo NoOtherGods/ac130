@@ -10,9 +10,12 @@ export class Audio {
     if (this.ctx) { this.ctx.resume?.(); return; }
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // play even with the ring switch on silent
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint: 'interactive' }); c.resume();
-    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9; const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.22; this.master.connect(comp); comp.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9; const comp = c.createDynamicsCompressor(); comp.threshold.value = -13; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22; this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.connect(this.master); this.voice = c.createGain(); this.voice.gain.value = 1.25; this.voice.connect(this.master);
     this.synth(); this.loop('engine', 0.2);
+    // Valley echo: two seconds of darkening noise. Explosions and the big gun are sent through it.
+    const n = (c.sampleRate * 2.6) | 0, ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; lp += (Math.random() * 2 - 1 - lp) * (0.04 + 0.4 * Math.exp(-t * 3)); d[i] = lp * Math.exp(-t * 2.1) * Math.min(1, t * 60) + (Math.abs(t - 0.31 - ch * 0.05) < 0.02 || Math.abs(t - 0.67 + ch * 0.06) < 0.03 ? lp * 1.2 : 0); } }
+    this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.9; this.verb.connect(vg); vg.connect(this.sfx);
   }
   resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume?.(); }
   mute(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05); }
@@ -21,21 +24,23 @@ export class Audio {
 
   synth() {
     const N = () => Math.random() * 2 - 1;
-    // Layered blast: crack, pitched-down body, rolling low-passed noise tail. Saturated so it survives phone speakers.
-    const boom = (name, sec, { f0, f1, crack, cut0, cut1, decay, drive, rumble = 0, amp = 0.9 }) => this.make(name, sec, (d, sr, n) => {
-      let lp = 0, lp2 = 0, r = 0, ph = 0, mx = 0; for (let i = 0; i < n; i++) {
-        const t = i / sr, e = Math.exp(-t / decay), k = 1 - Math.exp(-2 * Math.PI * (cut1 + (cut0 - cut1) * Math.exp(-t * 7)) / sr), w = N(); lp += (w - lp) * k; lp2 += (lp - lp2) * k; r += (N() - r) * 0.004;
-        ph += (f1 + (f0 - f1) * Math.exp(-t * 11)) / sr; const roll = 0.75 + 0.25 * Math.sin(t * 9 + Math.sin(t * 5) * 2);
-        let s = lp2 * 3.4 * e * roll + Math.sin(ph * 6.283) * Math.exp(-t / (decay * 0.42)) * 0.95 + w * Math.exp(-t * 85) * crack + r * 9 * rumble * Math.exp(-t / (decay * 1.7)); s = Math.tanh(s * drive); d[i] = s * Math.min(1, i / 30) * Math.min(1, (n - i) / (sr * 0.12)); mx = Math.max(mx, Math.abs(d[i])); }
+    // Layered blast: a hard crack, a sub drop, a swelling body of torn noise, crackle, and a long rumble.
+    // `grit` is deliberate mid-range distortion: a phone speaker can't play the sub, so that is what carries the weight.
+    const boom = (name, sec, { sub0, sub1, sub = 1, subT, crack, cut0, cut1, body, grit = 0.6, rumble = 0, crackle = 0, late = 0, amp = 0.9 }) => this.make(name, sec, (d, sr, n) => {
+      let a1 = 0, a2 = 0, b1 = 0, b2 = 0, r = 0, r2 = 0, ph = 0, mx = 0, pop = 0, pv = 0; for (let i = 0; i < n; i++) {
+        const t = i / sr, w = N(), env = Math.exp(-t / body) + (late ? late * Math.exp(-(((t - 0.13) / 0.09) ** 2)) : 0), fc = cut1 + (cut0 - cut1) * Math.exp(-t * 6), k = 1 - Math.exp(-6.283 * fc / sr); a1 += (w - a1) * k; a2 += (a1 - a2) * k;
+        b1 += (w - b1) * 0.16; b2 += (b1 - b2) * 0.022; const mid = Math.tanh((b1 - b2) * 5 * env * (1 + 0.6 * Math.sin(t * 61 + Math.sin(t * 23) * 3))) * grit; r += (N() - r) * 0.006; r2 += (r - r2) * 0.05; ph += (sub1 + (sub0 - sub1) * Math.exp(-t * 9)) / sr;
+        if (crackle && Math.random() < crackle * 90 / sr * Math.exp(-t * 1.3)) pop = rand(0.3, 1); pop *= 0.994; pv += (w * pop - pv) * 0.35;
+        let x = a2 * 4.2 * env + mid + Math.tanh(Math.sin(ph * 6.283) * 1.8) * Math.exp(-t / subT) * sub + w * Math.exp(-t * 110) * crack + r2 * 30 * rumble * Math.exp(-t / (body * 2.4)) * Math.min(1, t * 7) + pv * 0.7; x = Math.tanh(x * 1.5); d[i] = x * Math.min(1, i / 20) * Math.min(1, (n - i) / (sr * 0.25)); mx = Math.max(mx, Math.abs(d[i])); }
       for (let i = 0; i < n; i++) d[i] *= amp / mx;
     });
-    boom('s25', 0.24, { f0: 260, f1: 90, crack: 1.1, cut0: 4200, cut1: 700, decay: 0.045, drive: 2.6, amp: 0.6 });
-    boom('s40', 0.7, { f0: 210, f1: 62, crack: 0.9, cut0: 3200, cut1: 380, decay: 0.12, drive: 2.6, amp: 0.8 });
-    boom('s105', 2.4, { f0: 170, f1: 40, crack: 1.2, cut0: 3600, cut1: 210, decay: 0.42, drive: 3.2, rumble: 0.7, amp: 1 });
-    boom('e25', 0.4, { f0: 190, f1: 80, crack: 0.5, cut0: 2600, cut1: 420, decay: 0.07, drive: 1.8, amp: 0.5 });
-    boom('e40', 1.6, { f0: 150, f1: 48, crack: 0.6, cut0: 2400, cut1: 230, decay: 0.28, drive: 2.4, rumble: 0.4, amp: 0.8 });
-    boom('e105', 4.2, { f0: 120, f1: 32, crack: 0.8, cut0: 2600, cut1: 150, decay: 0.85, drive: 3.4, rumble: 1, amp: 1 });
-    boom('gun', 0.16, { f0: 400, f1: 160, crack: 0.7, cut0: 3000, cut1: 900, decay: 0.03, drive: 1.6, amp: 0.4 });
+    boom('s25', 0.34, { sub0: 170, sub1: 62, sub: 1.1, subT: 0.055, crack: 1.4, cut0: 3600, cut1: 500, body: 0.05, grit: 0.9, amp: 0.8 });
+    boom('s40', 1.0, { sub0: 150, sub1: 44, sub: 1.3, subT: 0.16, crack: 1.3, cut0: 3000, cut1: 300, body: 0.14, grit: 0.9, rumble: 0.3, amp: 0.95 });
+    boom('s105', 3.2, { sub0: 130, sub1: 30, sub: 1.5, subT: 0.42, crack: 1.8, cut0: 3400, cut1: 170, body: 0.42, grit: 1.1, rumble: 0.8, late: 0.5, amp: 1 });
+    boom('e25', 0.6, { sub0: 140, sub1: 55, sub: 0.8, subT: 0.07, crack: 0.9, cut0: 2600, cut1: 340, body: 0.09, grit: 0.7, crackle: 0.6, amp: 0.65 });
+    boom('e40', 2.6, { sub0: 115, sub1: 34, sub: 1.3, subT: 0.3, crack: 1.1, cut0: 2600, cut1: 190, body: 0.36, grit: 0.95, rumble: 0.7, crackle: 0.8, late: 0.4, amp: 0.95 });
+    boom('e105', 6.5, { sub0: 95, sub1: 24, sub: 1.6, subT: 0.75, crack: 1.4, cut0: 2800, cut1: 120, body: 0.95, grit: 1.15, rumble: 1.1, crackle: 1.2, late: 0.7, amp: 1 });
+    boom('gun', 0.16, { sub0: 400, sub1: 160, sub: 0.5, subT: 0.03, crack: 0.9, cut0: 3000, cut1: 900, body: 0.03, grit: 0.6, amp: 0.4 });
     this.make('fall', 2.6, (d, sr, n) => { let a = 0, g = 0, hit = 0; for (let i = 0; i < n; i++) { const t = i / sr; if (Math.random() < 26 / sr * Math.exp(-t * 1.1) * 3) hit = rand(0.4, 1); hit *= 0.9985; a += (N() - a) * 0.09; g += (a - g) * 0.2; d[i] = Math.tanh(g * 3.2 * (0.35 * Math.exp(-t * 1.6) + hit * Math.exp(-t * 0.9))) * 0.8 * Math.min(1, t * 20) * Math.min(1, (n - i) / 9000); } });
     this.make('clunk', 0.5, (d, sr, n) => { for (let i = 0; i < n; i++) { const t = i / sr, t2 = t - 0.19, f = (q, x) => (q < 0 ? 0 : Math.exp(-q * 38) * (Math.sin(q * 6.283 * x) + 0.6 * Math.sin(q * 6.283 * x * 2.76) + N() * 0.5)); d[i] = Math.tanh(f(t, 310) + f(t2, 190) * 1.3) * 0.5; } });
     this.make('click', 0.05, (d, sr, n) => { for (let i = 0; i < n; i++) d[i] = Math.sin(i / sr * 6.283 * 1500) * Math.exp(-i / sr * 130) * 0.4; });
@@ -51,10 +56,10 @@ export class Audio {
   }
 
   loop(name, gain) { const s = this.ctx.createBufferSource(); s.buffer = this.buf[name]; s.loop = true; const g = this.ctx.createGain(); g.gain.value = gain; s.connect(g); g.connect(this.sfx); s.start(); return g; }
-  play(name, { gain = 1, rate = 1, delay = 0, pan = 0, cut = 0, out = this.sfx, dur = 0 } = {}) {
+  play(name, { wet = 0, gain = 1, rate = 1, delay = 0, pan = 0, cut = 0, out = this.sfx, dur = 0 } = {}) {
     if (!this.ctx || this.ctx.state !== 'running' || !this.buf[name]) return null; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf[name]; s.playbackRate.value = rate; g.gain.value = gain; let n = s;
     if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; n.connect(f); n = f; } if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); n.connect(p); n = p; }
-    n.connect(g); g.connect(out); s.start(c.currentTime + delay, 0, dur || undefined); return s;
+    n.connect(g); g.connect(out); if (wet && this.verb) { const v = c.createGain(); v.gain.value = wet; g.connect(v); v.connect(this.verb); } s.start(c.currentTime + delay, 0, dur || undefined); return s;
   }
   // Light first, sound later.
   world(name, pos, G, o = {}) {
@@ -64,10 +69,10 @@ export class Audio {
 
   attach(G) {
     const zoomGain = () => [0.8, 0.95, 1.1][G.plane.zoom];
-    G.bus.on('fire', ({ id }) => { this.play(id === 'g25' ? 's25' : id === 'g40' ? 's40' : 's105', { gain: id === 'g25' ? 0.42 : id === 'g40' ? 0.7 : 1, rate: rand(0.95, 1.05) }); if (id === 'g105') this.play('clunk', { gain: 0.5, delay: 0.9 }); })
+    G.bus.on('fire', ({ id }) => { this.play(id === 'g25' ? 's25' : id === 'g40' ? 's40' : 's105', { gain: id === 'g25' ? 0.5 : id === 'g40' ? 0.9 : 1.35, wet: id === 'g105' ? 0.5 : id === 'g40' ? 0.2 : 0, rate: rand(0.95, 1.05) }); if (id === 'g105') this.play('clunk', { gain: 0.5, delay: 0.9 }); })
       .on('blast', (b) => {
-        if (b.id === 'g25') { const t = this.ctx?.currentTime || 0; if (t - this.lastSmall > 0.055) { this.lastSmall = t; this.world('e25', b, G, { gain: 0.5 * zoomGain() }); } }
-        else this.world(b.id === 'g105' ? 'e105' : 'e40', b, G, { gain: (b.id === 'g105' ? 1.15 : 0.75) * zoomGain(), rate: b.id === 'rocket' ? 1.25 : 1 });
+        if (b.id === 'g25') { const t = this.ctx?.currentTime || 0; if (t - this.lastSmall > 0.055) { this.lastSmall = t; this.world('e25', b, G, { gain: 0.6 * zoomGain(), wet: 0.12 }); } }
+        else this.world(b.id === 'g105' ? 'e105' : 'e40', b, G, { gain: (b.id === 'g105' ? 1.6 : 1.0) * zoomGain(), wet: b.id === 'g105' ? 0.75 : 0.4, rate: b.id === 'rocket' ? 1.25 : 1 });
         if (b.voxels > 40) this.world('fall', b, G, { gain: Math.min(0.8, 0.25 + b.voxels / 500), delay: 0.25 });
       })
       .on('collapse', (c) => { if (c.voxels > 12) this.world('fall', c, G, { gain: Math.min(1, 0.3 + c.voxels / 400), rate: c.voxels > 200 ? 0.75 : 1 }); })

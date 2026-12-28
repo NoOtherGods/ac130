@@ -27,15 +27,15 @@ void main(){
 const FS = `precision highp float; varying vec2 vP; varying vec4 vCol, vMisc; varying float vLen; varying vec2 vR;
 uniform sampler2D tPuff; uniform float uMode; uniform vec3 uSun; uniform vec3 uAmb;
 void main(){
-  float a, add = vMisc.y; vec3 c = vCol.rgb;
+  float a, rel = 1.0, add = vMisc.y; vec3 c = vCol.rgb;
   if (vMisc.w < -0.5) { float r = length(vP); a = exp(-r * r * 4.5) * (1.0 - smoothstep(0.8, 1.0, r)); }     // soft glow
   else {
-    vec2 q = vec2(mod(vMisc.w, 2.0), floor(vMisc.w * 0.5)); vec2 t = texture2D(tPuff, (vP * 0.49 + 0.5 + q) * 0.5).rg; a = t.r;
+    vec2 q = vec2(mod(vMisc.w, 2.0), floor(vMisc.w * 0.5)); vec2 t = texture2D(tPuff, (vP * 0.49 + 0.5 + q) * 0.5).rg; a = t.r; rel = 0.32 + 1.25 * t.g;
     vec2 p = mat2(vR.x, vR.y, -vR.y, vR.x) * vP; vec3 n = normalize(vec3(p * 1.1 + (t.g - 0.5) * 0.9, 0.75));
     float sh = clamp(dot(n, uSun) * 0.6 + 0.5, 0.0, 1.0); c *= mix(uAmb + sh * 0.58, vec3(0.55 + t.g * 0.95), add);
   }
   a *= vCol.a; if (a < 0.004) discard;
-  if (uMode > 0.5 && uMode < 1.5) { c = vec3(vMisc.z * (0.7 + 0.5 * a)); a *= mix(0.5, 1.0, clamp(add + vMisc.z - 0.35, 0.0, 1.0)); }
+  if (uMode > 0.5 && uMode < 1.5) { c = vec3(vMisc.z * (0.7 + 0.5 * a) * rel); a *= mix(0.5, 1.0, clamp(add + vMisc.z - 0.35, 0.0, 1.0)); }
   gl_FragColor = vec4(c * a, a * (1.0 - add));
 }`;
 
@@ -76,18 +76,19 @@ export class FX {
   explosion(x, y, z, kind, onBuilding) {
     const n = (k) => this.n(k), light = (h, i, l) => this.G.view.light(x, y + h, z, i, l);
     if (kind === 'g25') {
-      this.emit(x, y + 0.3, z, 0, 0, 0, { life: 0.07, size: 1.5, r: 5, g: 3.4, b: 1.7, add: 1, heat: 2, glow: 1 });
-      for (let i = 0; i < n(3); i++) this.emit(x + rsym(0.3), y + 0.3, z + rsym(0.3), rsym(2.5), rand(2, 5), rsym(2.5), { life: rand(0.7, 1.3), size: 0.4, grow: rand(1.4, 2.4), r: 0.5, g: 0.43, b: 0.34, a: 0.6, drag: 3, heat: 0.42 });
-      for (let i = 0; i < n(3); i++) this.emit(x, y + 0.2, z, rsym(8), rand(4, 11), rsym(8), { life: 0.35, size: 0.07, r: 4, g: 2.2, b: 0.9, add: 1, heat: 1.4, up: -15, drag: 0.6, stretch: 0.05, glow: 1 });
+      if (Math.random() < 0.3) light(1, 320, 0.12); if (Math.random() < 0.7) this.emit(x, y + 0.4, z, rsym(1), 2, rsym(1), { life: 0.4, size: 0.7, grow: 1.7, r: 4, g: 1.8, b: 0.5, a: 0.9, add: 1, cool: 0.5, heat: 1.5, drag: 2 });
+      this.emit(x, y + 0.3, z, 0, 0, 0, { life: 0.07, size: 2.6, r: 7, g: 4.6, b: 2.2, add: 1, heat: 2.2, glow: 1 });
+      for (let i = 0; i < n(3); i++) this.emit(x + rsym(0.3), y + 0.3, z + rsym(0.3), rsym(2.5), rand(2, 5), rsym(2.5), { life: rand(0.7, 1.3), size: 0.5, grow: rand(2, 3.2), r: 0.5, g: 0.43, b: 0.34, a: 0.6, drag: 3, heat: 0.42 });
+      for (let i = 0; i < n(5); i++) this.emit(x, y + 0.2, z, rsym(8), rand(4, 11), rsym(8), { life: 0.35, size: 0.07, r: 4, g: 2.2, b: 0.9, add: 1, heat: 1.4, up: -15, drag: 0.6, stretch: 0.05, glow: 1 });
       return;
     }
-    const big = kind === 'g105', K = big ? 1 : kind === 'g40' ? 0.46 : 0.34;
-    light(3 * K + 2, big ? 3600 : 1300, big ? 0.55 : 0.3); if (big) this.G.view.flash = 1;
+    const big = kind === 'g105', K = big ? 1.42 : kind === 'g40' ? 0.72 : 0.42;
+    light(3 * K + 2, big ? 5200 : 2100, big ? 0.7 : 0.38); if (big) this.G.view.flash = 1;
     this.emit(x, y + 1.5 * K, z, 0, 0, 0, { life: big ? 0.16 : 0.1, size: 11 * K, grow: 17 * K, r: 8, g: 5.6, b: 3, add: 1, heat: 2.6, glow: 1 });
     this.ring(x, y + 0.35, z, 2 * K, 34 * K, big ? 0.42 : 0.28, 1.3, 0.16, 0.55); if (big) this.ring(x, y + 0.3, z, 3, 26, 0.9, 0.5, 0.4, 0.3);
     for (let i = 0; i < n(18 * K + 3); i++) { // fireball that chokes into black smoke
       const a = rand(6.28), s = rand(2, 13) * K, sz = rand(2.2, 4.2) * K;
-      this.emit(x + Math.cos(a) * K, y + rand(0.3, 2) * K, z + Math.sin(a) * K, Math.cos(a) * s, rand(4, 17) * K, Math.sin(a) * s, { life: rand(1.0, 2.3) * (0.5 + K * 0.5), size: sz, grow: sz * 2.4, r: 4.6, g: 2.0, b: 0.55, a: 0.95, add: 1, cool: 0.55, heat: 1.7, drag: 2.6, up: 1.5 });
+      this.emit(x + Math.cos(a) * K, y + rand(0.3, 2) * K, z + Math.sin(a) * K, Math.cos(a) * s, rand(4, 17) * K, Math.sin(a) * s, { life: rand(1.2, 2.7) * (0.5 + K * 0.5), size: sz, grow: sz * 2.4, r: 3.3, g: 1.2, b: 0.26, a: 0.95, add: 1, cool: 0.55, heat: 1.7, drag: 2.6, up: 1.5 });
     }
     for (let i = 0; i < n(16 * K + 2); i++) { // ground-hugging dust skirt
       const a = rand(6.28), s = rand(14, 30) * K; this.emit(x + Math.cos(a) * 2 * K, y + 0.6, z + Math.sin(a) * 2 * K, Math.cos(a) * s, rand(0.5, 2.5), Math.sin(a) * s, { life: rand(2.2, 4.4) * (0.5 + K * 0.5), size: 2.2 * K, grow: rand(5, 8) * K, r: 0.42, g: 0.35, b: 0.27, a: 0.42, drag: 2.4, heat: 0.34, up: 0.15 });
@@ -96,6 +97,11 @@ export class FX {
       this.emit(x + rsym(2.5 * K), y + rand(1, 5) * K, z + rsym(2.5 * K), rsym(1.5), rand(4, 11) * K, rsym(1.5), { life: rand(5, 10) * (0.4 + K * 0.6), size: 2.6 * K, grow: rand(7, 12) * K, r: 0.16, g: 0.14, b: 0.12, a: 0.6, drag: 0.9, up: 0.5, heat: 0.5, keep: big });
     for (let i = 0; i < n(15 * K); i++) { const a = rand(6.28), s = rand(5, 17) * (0.4 + K * 0.6); // dirt fingers
       this.emit(x, y + 0.3, z, Math.cos(a) * s, rand(12, 27) * (0.4 + K * 0.6), Math.sin(a) * s, { life: rand(0.8, 1.6), size: 0.5 * K + 0.15, grow: 1.5 * K, r: 0.2, g: 0.16, b: 0.12, a: 0.95, drag: 0.5, up: -20, stretch: 0.07, heat: 0.45 }); }
+    if (kind !== 'rocket') { // a second, slower ball climbs out of the first, then burning fragments arc away
+      for (let i = 0; i < n(big ? 9 : 4); i++) { const sz = rand(1.8, 3) * K; this.emit(x + rsym(1.5 * K), y + 2 * K, z + rsym(1.5 * K), rsym(2.5 * K), rand(12, 20) * K, rsym(2.5 * K), { life: rand(2, 3.4) * (0.6 + K * 0.3), size: sz, grow: sz * 2.6, r: 2.9, g: 1.0, b: 0.2, a: 0.9, add: 1, cool: 0.6, heat: 1.6, drag: 1.7, up: 2 }); }
+      for (let i = 0; i < n(big ? 16 : 6); i++) { const a = rand(6.28), s = rand(9, 26) * (0.5 + K * 0.4); this.emit(x, y + 1, z, Math.cos(a) * s, rand(14, 32) * (0.5 + K * 0.35), Math.sin(a) * s, { life: rand(1.4, 2.8), size: 0.3 + 0.1 * K, grow: 0.12, r: 7, g: 3, b: 0.8, add: 1, drag: 0.25, up: -14, stretch: 0.07, heat: 1.8, glow: 1 }); }
+      for (let i = 0; i < (big ? 16 : 6); i++) { const a = rand(6.28), s = rand(4, 15) * (0.5 + K * 0.4); this.G.debris.bit(x, y + 0.5, z, rand(0.15, 0.5), [74, 62, 48], Math.cos(a) * s, rand(8, 20), Math.sin(a) * s, 0.8); }
+    }
     for (let i = 0; i < n(26 * K); i++) { const a = rand(6.28), s = rand(8, 34) * (0.4 + K * 0.6); // sparks
       this.emit(x, y + 0.6, z, Math.cos(a) * s, rand(5, 28) * (0.4 + K * 0.6), Math.sin(a) * s, { life: rand(0.4, 1.3), size: 0.12, grow: 0.03, r: 6, g: 2.9, b: 0.9, add: 1, drag: 0.8, up: -13, stretch: 0.045, heat: 1.6, glow: 1 }); }
   }

@@ -4,8 +4,8 @@ import { rand, rsym, clamp, pick } from '../engine/util.js';
 
 // time (s) → what arrives. n men on foot from `from` sides, plus vehicles.
 const STORY = [
-  { t: 6, foot: 10, from: 2, say: 'wave_foot' }, { t: 32, foot: 15, from: 3, say: 'wave_foot' }, { t: 58, foot: 10, from: 2, truck: 1, say: 'wave_truck' }, { t: 84, foot: 16, from: 3, tech: 1, say: 'wave_tech' },
-  { t: 112, foot: 20, from: 4, rocket: 2, say: 'wave_foot' }, { t: 140, foot: 12, from: 3, truck: 2, say: 'wave_truck' }, { t: 168, foot: 20, from: 4, tech: 2, rocket: 2, say: 'wave_tech' }, { t: 198, foot: 18, from: 5, truck: 2, rocket: 2, say: 'wave_truck' }, { t: 230, foot: 28, from: 7, truck: 1, tech: 2, rocket: 3, say: 'wave_big' },
+  { t: 6, foot: 6, from: 1, say: 'wave_foot' }, { t: 34, foot: 9, from: 2, say: 'wave_foot' }, { t: 62, foot: 6, from: 2, truck: 1, say: 'wave_truck' }, { t: 90, foot: 10, from: 2, tech: 1, say: 'wave_tech' },
+  { t: 116, foot: 18, from: 3, rocket: 2, say: 'wave_foot' }, { t: 140, foot: 12, from: 3, truck: 2, say: 'wave_truck' }, { t: 168, foot: 20, from: 4, tech: 2, rocket: 2, say: 'wave_tech' }, { t: 198, foot: 18, from: 5, truck: 2, rocket: 2, say: 'wave_truck' }, { t: 230, foot: 28, from: 7, truck: 1, tech: 2, rocket: 3, say: 'wave_big' },
 ];
 const LENGTH = 270;
 export const UPGRADES = {
@@ -40,7 +40,7 @@ export class Mission {
     else if (this.resting > 0) { if ((this.resting -= dt) <= 0) this.launch(this.endlessWave()); }
     else if (this.hostiles === 0) { this.stats.cleared = this.wave; G.radio.say('clear'); this.resting = 1e9; this.repair(0.25); G.bus.emit('upgrade'); }
     // stragglers keep the gunner busy between waves
-    if ((this.trickle -= dt) <= 0 && this.wave > 0 && !(this.resting > 0)) { this.trickle = rand(3.5, 7); if (this.mode === 'story' || this.hostiles > 5) this.queue.push({ kind: 'foot', p: pick(G.map.foot), n: (Math.random() * 2.6 | 0) + 1, t: 0 }); }
+    if ((this.trickle -= dt) <= 0 && this.wave > 0 && !(this.resting > 0)) { this.trickle = rand(3.5, 7) * (this.mode === 'story' && this.t < 115 ? 1.8 : 1); if (this.mode === 'story' || this.hostiles > 5) this.queue.push({ kind: 'foot', p: pick(G.map.foot), n: (Math.random() * 2.6 | 0) + 1, t: 0 }); }
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const q = this.queue[i]; if ((q.t -= dt) > 0) continue; if (q.kind === 'foot') { q.t = rand(0.25, 0.8); const s = G.soldiers.spawn(SIDE.ENEMY, q.p[0] + rsym(8), q.p[1] + rsym(8), { rocket: q.rocket > 0, speed: this.speed }); if (!s) { q.t = 1; continue; } if (q.rocket) q.rocket--; } else if (!G.vehicles.spawn(q.kind, q.p)) { q.t = 2; continue; } if (--q.n <= 0) this.queue.splice(i, 1);
     }
@@ -53,7 +53,7 @@ export class Mission {
 
   // Small-arms fire on the house. The weaker the walls, the more rounds find someone.
   incoming(src, power) {
-    if (!this.live) return; power *= this.mode === 'story' ? 0.72 : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
+    if (!this.live) return; power *= this.mode === 'story' ? 0.4 + 0.36 * clamp((this.t - 60) / 90, 0, 1) : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
     if (Math.random() < 0.4) { const H = G.house, a = Math.atan2(src.x - H.x, src.z - H.z), r = 6; G.fx.emit(H.x + Math.sin(a) * r, rand(1, 6), H.z + Math.cos(a) * r, Math.sin(a) * 2, 1, Math.cos(a) * 2, { life: 0.9, size: 0.3, grow: 1.4, r: 0.5, g: 0.45, b: 0.37, a: 0.5, drag: 2, heat: 0.3 }); }
   }
   wound(d) { const f = this.G.soldiers.list.filter((s) => s.side === SIDE.FRIEND); if (!f.length) return; const s = pick(f); s.hp -= d; if (s.hp <= 0) this.G.soldiers.kill(s, rsym(1.5), 0.5, rsym(1.5), 'enemy'); }

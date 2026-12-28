@@ -22,11 +22,13 @@ import { Vehicles } from './game/vehicles.js';
 import { Mission, UPGRADES } from './game/mission.js';
 import { Radio } from './game/radio.js';
 
+const SPEEDS = [1.25, 1.6, 2, 2.6, 3.3];
 const $ = (id) => document.getElementById(id);
 const load = () => { try { return JSON.parse(localStorage.getItem('gunship') || '{}'); } catch { return {}; } };
 
 async function boot() {
-  const G = window.G = { bus: new Bus(), playing: false, timeScale: 1, cpu: 0, calls: 0, tris: 0, settings: { fps: false, sens: 1.25, ...load() } };
+  const G = window.G = { bus: new Bus(), playing: false, timeScale: 1, cpu: 0, calls: 0, tris: 0, settings: { fps: false, boxes: true, sens: 2, ...load() } };
+  if (G.settings.v !== 2) { G.settings.sens = 2; G.settings.v = 2; } // 1.1 raised the default aim speed
   G.save = () => { try { localStorage.setItem('gunship', JSON.stringify(G.settings)); } catch {} };
   $('ver').textContent = 'v' + __VERSION__;
   G.physics = await Physics.create();
@@ -53,14 +55,18 @@ async function boot() {
   };
   const play = (mode) => { G.audio.unlock(); G.frozen = false; G.playing = true; document.body.classList.remove('sheet'); document.body.classList.add('playing'); G.mission.start(mode); G.gov.reset(3); };
   const menu = () => { G.playing = false; G.frozen = false; G.mission.live = false; G.mission.state = 'idle'; G.radio.reset(); document.body.classList.remove('playing', 'sheet'); best(); };
+  // Home screen: iOS gives an installed app its own storage, so progress rides along in the page address.
+  const app = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; if (location.search.includes('endless') && !G.settings.endless) { G.settings.endless = true; G.save(); }
+  const carry = () => { if (G.settings.endless && !location.search.includes('endless')) try { history.replaceState(null, '', location.pathname + '?endless'); } catch {} }; carry();
+  $('install').hidden = !!app; $('install').onclick = () => sheet('PLAY IT AS AN APP', 'In Safari, tap Share (look under the ••• button if you don’t see it), then Add to Home Screen. Keep “Open as Web App” on and tap Add. Open Nightjar from the new icon and the address bar is gone.', [['GOT IT', '', () => {}]]);
   $('start').onclick = () => play('story'); $('endless').onclick = () => play('endless');
   const pause = () => { if (!G.playing || document.body.classList.contains('sheet')) return; G.frozen = true; G.audio.ctx?.suspend?.(); const on = () => { G.frozen = false; G.audio.resume(); G.gov.reset(2); };
-    sheet('PAUSED', '', [['RESUME', '', on], [G.audio.muted ? 'SOUND ON' : 'SOUND OFF', '', () => { G.audio.mute(!G.audio.muted); on(); }], [`AIM SPEED ${G.settings.sens}`, 'tap to change', () => { const l = [0.8, 1, 1.25, 1.6, 2]; G.settings.sens = l[(l.indexOf(G.settings.sens) + 1) % l.length]; G.save(); on(); pause(); }], ['QUIT', '', () => { on(); menu(); }]]); };
+    sheet('PAUSED', '', [['RESUME', '', on], [G.audio.muted ? 'SOUND ON' : 'SOUND OFF', '', () => { G.audio.mute(!G.audio.muted); on(); }], [`TARGET BOXES ${G.settings.boxes ? 'ON' : 'OFF'}`, '', () => { G.settings.boxes = !G.settings.boxes; G.save(); on(); }], [`AIM SPEED ${SPEEDS.indexOf(G.settings.sens) + 1} OF 5`, 'tap to change', () => { const l = SPEEDS; G.settings.sens = l[(l.indexOf(G.settings.sens) + 1) % l.length]; G.save(); on(); pause(); }], ['QUIT', '', () => { on(); menu(); }]]); };
   tap('pause', pause);
   G.bus.on('upgrade', () => sheet(`WAVE ${G.mission.wave} CLEARED`, 'Pick one upgrade', Object.entries(UPGRADES).map(([k, u]) => [u.name + (G.mission.levels[k] ? ` ${'I'.repeat(Math.min(3, G.mission.levels[k]))}` : ''), u.text, () => G.mission.pickUpgrade(k)])));
   G.bus.on('result', (r) => {
     const s = `${r.kills} kills, ${r.vehicles} vehicles, ${r.men} of 6 men saved${r.ff ? `, ${r.ff} lost to your fire` : ''}.`;
-    if (r.mode === 'story' && r.win) { G.settings.endless = true; G.save(); sheet('EXTRACTION COMPLETE', s + ' Endless mode unlocked.', [['ENDLESS', 'hold as long as you can', () => play('endless')], ['PLAY AGAIN', '', () => play('story')], ['MENU', '', menu]]); }
+    if (r.mode === 'story' && r.win) { G.settings.endless = true; G.save(); carry(); sheet('EXTRACTION COMPLETE', s + ' Endless mode unlocked.', [['ENDLESS', 'hold as long as you can', () => play('endless')], ['PLAY AGAIN', '', () => play('story')], ['MENU', '', menu]]); }
     else { if (r.mode === 'endless' && r.cleared > (G.settings.bestWave || 0)) { G.settings.bestWave = r.cleared; G.save(); } sheet(r.key === 'lose_ff' ? 'RELIEVED OF DUTY' : 'HOUSE OVERRUN', (r.mode === 'endless' ? `You cleared ${r.cleared} waves. ` : '') + s, [['TRY AGAIN', '', () => play(r.mode)], ['MENU', '', menu]]); }
   });
 
