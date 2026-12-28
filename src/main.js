@@ -39,7 +39,7 @@ async function boot() {
   G.house = G.structures.list.find((b) => b.isHouse); G.nav = new Nav(G, G.house); G.props = new Props(G, map); G.soldiers = new Soldiers(G); G.vehicles = new Vehicles(G); G.radio = new Radio(G); G.mission = new Mission(G); G.radio.attach(G.bus);
 
   G.cycleView = () => { G.view.setMode((G.view.mode + 1) % 3); G.bus.emit('ui'); G.bus.emit('view', MODE_NAMES[G.view.mode]); };
-  G.cycleZoom = () => { G.plane.zoom = (G.plane.zoom + 1) % CFG.zooms.length; G.bus.emit('ui'); };
+  G.cycleZoom = () => { G.plane.setZoom((G.plane.zoom + 1) % CFG.zooms.length); G.bus.emit('ui'); };
   G.toggleFps = () => { G.settings.fps = !G.settings.fps; $('fpsv').hidden = !G.settings.fps; G.save(); }; $('fpsv').hidden = !G.settings.fps;
   G.input = new Input(G); G.hud = new HUD(G);
   G.bus.on('collapse', (c) => { G.nav.dirty = true; if (c.voxels > 30) G.fx.dust(c.x, c.building.h * 0.3, c.z, Math.min(9, 3 + c.voxels * 0.012), Math.min(14, 3 + c.voxels * 0.03), 0.55); });

@@ -13,6 +13,8 @@ const f = await page.locator('#fire').boundingBox(), fx = f.x + 50, fy = f.y + 5
 await touch('touchStart', [[200, 250, 1]]); await touch('touchStart', [[200, 250, 1], [fx, fy, 2]]); await touch('touchMove', [[250, 230, 1], [fx, fy, 2]]); await run(0.3, false);
 ok('aims while firing', await ev((a) => G.weapons.held && G.weapons.stats.shots > 0 && Math.abs(G.plane.aim.x + G.plane.aim.z - a) > 1, a0)); await touch('touchEnd', []); ok('release stops fire', await ev(() => !G.weapons.held));
 for (const [sel, want] of [['#guns .gun:nth-child(1)', 'g105'], ['#guns .gun:nth-child(3)', 'g25'], ['#guns .gun:nth-child(2)', 'g40']]) { await page.tap(sel); ok('select ' + want, await ev((w) => G.weapons.cur === w, want)); }
+ok('smaller gun zooms in', JSON.stringify(await ev(() => ['g105', 'g40', 'g25'].map((g) => { G.weapons.select(g); return G.plane.zoom; }))) === '[0,1,2]');
+await page.tap('#zoom'); ok('manual zoom sticks to its gun', JSON.stringify(await ev(() => ['g40', 'g25'].map((g) => { G.weapons.select(g); return G.plane.zoom; }))) === '[1,0]'); await ev(() => { G.weapons.select('g40'); });
 const boxes = await ev(() => ['fire', 'view', 'zoom', 'pause', 'fps'].concat([...document.querySelectorAll('.gun')].map((e, i) => (e.id = 'gun' + i))).map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [id, r.left, r.top, r.right, r.bottom]; }));
 ok('buttons on screen, no overlap', boxes.every((a, i) => a[1] >= 0 && a[2] >= 0 && a[3] <= 852 && a[4] <= 393 && boxes.every((b, j) => i === j || a[1] >= b[3] || b[1] >= a[3] || a[2] >= b[4] || b[2] >= a[4])));
 

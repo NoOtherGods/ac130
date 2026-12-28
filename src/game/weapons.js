@@ -9,7 +9,7 @@ export class Weapons {
     this.G = G; this.ids = ['g25', 'g40', 'g105']; this.cur = 'g40'; this.shells = []; this.held = false; this.mods = { reload: 1, blast: 1 }; this.reset();
   }
   reset() { this.mods = { reload: 1, blast: 1 }; this.held = false; this.state = {}; for (const id of this.ids) this.state[id] = { ammo: CFG.guns[id].rounds, cool: 0, reload: 0 }; this.shells.length = 0; this.stats = { shots: 0 }; }
-  select(id) { if (this.cur === id) return; this.cur = id; this.fresh = false; this.G.bus.emit('gun', id); }
+  select(id) { if (this.cur === id) return; this.cur = id; this.fresh = false; this.G.plane.zoom = this.G.plane.gunZoom[id]; this.G.bus.emit('gun', id); }
   press() { this.held = true; this.fresh = true; }
   release() { this.held = false; }
   reloadTime(id) { return CFG.guns[id].reload * this.mods.reload; }

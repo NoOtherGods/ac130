@@ -4,6 +4,7 @@ export const CFG = {
   aimRadius: 112,        // how far from map centre the gunner may look
   plane: { radius: 250, altitude: 185, period: 105 },
   zooms: [22, 11, 5.5],  // vertical FOV in degrees
+  gunZoom: { g105: 0, g40: 1, g25: 2 }, // smaller gun, tighter view
   zoomNames: ['1x', '2x', '4x'],
   physics: { step: 1 / 60, maxSub: 2, gravity: -9.81 },
   caps: { chunks: 110, rubble: 420, bits: 420, particles: 1200, ragdolls: 9, corpses: 48 },

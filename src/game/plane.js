@@ -6,8 +6,10 @@ const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), r = new THREE.Ve
 
 // The aircraft orbits; the gunner's camera is stabilised on a point on the ground.
 export class Plane {
-  constructor(G) { this.G = G; this.angle = 0.6; this.pos = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.vel = { x: 0, y: 0 }; this.zoom = 0; this.fov = CFG.zooms[0]; this.trauma = 0; this.t = 0; this.locked = 0; this.kick = 0; }
-  reset() { this.angle = rand(6.28); this.aim.set(0, 0, 0); this.vel.x = this.vel.y = 0; this.zoom = 0; }
+  constructor(G) { this.G = G; this.angle = 0.6; this.pos = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.vel = { x: 0, y: 0 }; this.gunZoom = { ...CFG.gunZoom }; this.zoom = 0; this.fov = CFG.zooms[0]; this.trauma = 0; this.t = 0; this.locked = 0; this.kick = 0; }
+  reset() { this.angle = rand(6.28); this.aim.set(0, 0, 0); this.vel.x = this.vel.y = 0; this.gunZoom = { ...CFG.gunZoom }; this.zoom = this.gunZoom[this.G.weapons.cur]; }
+  // Each gun has its own zoom; changing it by hand sticks to that gun until the next mission.
+  setZoom(i) { this.zoom = this.gunZoom[this.G.weapons.cur] = i; }
   // dx, dy in CSS pixels of thumb travel
   drag(dx, dy) { const sp = Math.hypot(dx, dy), g = this.sens * (1 + Math.min(1.5, sp * 0.04)); this.vel.x += dx * g; this.vel.y += dy * g; }
   get sens() { return this.G.settings?.sens ?? 2; }
