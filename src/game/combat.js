@@ -7,10 +7,12 @@ export class Combat {
   detonate(x, y, z, id, hit = {}, owner = 'player') {
     const G = this.G, g = CFG.guns[id], k = owner === 'player' ? G.weapons.mods.blast : 1, blast = g.blast * k, carve = g.carve * k; let voxels = 0, house = 0;
     G.structures.near(x, y, z, carve * 2, (b) => { const l = b.carve(x, y, z, carve); voxels += l.length; if (b === G.house) house = l.length; if (l.length) G.nav && (G.nav.dirty = true); G.debris.fromVoxels(b, l, x, y, z, g.push); });
-    const ground = G.terrain.height(x, z), low = y - ground < carve * 0.9 + 0.3;
+    const wet = G.terrain.wet(x, z), ground = G.terrain.height(x, z), low = !wet && y - ground < carve * 0.9 + 0.3;
     if (low) { if (g.crater && hit.kind !== 'building') G.terrain.crater(x, z, g.crater * 2.3 * Math.sqrt(k), g.crater * 0.85); G.terrain.scorch(x, z, id === 'g25' ? 1.1 : blast * 0.62, id === 'g25' ? 0.35 : 0.8, id === 'g25' ? 0.4 : 1); }
     if (id !== 'g25') G.debris.impulse(x, y, z, blast, g.push);
-    G.fx.explosion(x, y, z, id, hit.kind === 'building'); if (voxels > 6) G.fx.dust(x, y, z, Math.min(5, 1.5 + voxels * 0.012), Math.min(9, 2 + voxels * 0.03));
+    if (wet && y < 0.4) G.fx.splash(x, z, id); else G.fx.explosion(x, y, z, id, hit.kind === 'building');
+    if (id !== 'g25' && voxels > 22 && hit.kind === 'building' && Math.random() < (id === 'g105' ? 0.85 : 0.3)) G.fx.fire(x + rand(-1, 1), Math.max(ground + 0.4, y - carve * 0.6), z + rand(-1, 1), id === 'g105' ? 2.4 : 1.4, rand(28, 55));
+    if (id === 'g40' && owner === 'player' && !wet) G.weapons.ignite(x, y, z); if (voxels > 6) G.fx.dust(x, y, z, Math.min(5, 1.5 + voxels * 0.012), Math.min(9, 2 + voxels * 0.03));
     G.plane.shake(g.shake * 0.32);
     const res = { x, y, z, id, owner, voxels, house, blast, kills: 0, friendly: 0, vehicles: 0, kind: hit.kind };
     G.vehicles?.blast(x, y, z, g, blast, k, res, hit); G.soldiers?.blast(x, y, z, g, blast, k, res, hit); G.props?.blast(x, y, z, g, blast);

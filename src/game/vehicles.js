@@ -33,6 +33,9 @@ export class Vehicles {
 
   along(v) { let d = v.d; const p = v.path; for (let i = 1; i < p.length; i++) { const dx = p[i][0] - p[i - 1][0], dz = p[i][1] - p[i - 1][1], l = Math.hypot(dx, dz); if (d <= l || i === p.length - 1) { const t = Math.min(1, d / l); v.x = p[i - 1][0] + dx * t + dz / l * v.off; v.z = p[i - 1][1] + dz * t - dx / l * v.off; v.want = Math.atan2(dx, dz); v.end = i === p.length - 1 && t >= 1; return; } d -= l; } }
 
+  // Position `t` seconds from now, if it keeps driving. Null when it isn't moving.
+  lead(v, t, out) { if (v.dead || v.st !== 'drive' || v.sp < 2.5) return null; const s = { x: v.x, z: v.z, want: v.want, end: v.end, d: v.d }, H = this.G.house, left = Math.max(0, Math.hypot(v.x - H.x, v.z - H.z) - H.R * 0.6 - v.stop); v.d += Math.min(v.sp * t, left + v.sp * 0.4); this.along(v); out.x = v.x; out.z = v.z; Object.assign(v, s); return out; }
+
   update(dt) {
     const G = this.G, H = G.house;
     for (let i = this.list.length - 1; i >= 0; i--) {

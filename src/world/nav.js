@@ -1,4 +1,5 @@
 import { CFG } from '../config.js';
+import { distPath } from './terrain.js';
 
 const C = 2, N = CFG.mapSize / C, HALF = CFG.mapSize / 2; // two-metre cells
 
@@ -17,6 +18,8 @@ export class Nav {
         if (n > 1) B[i + j * N] = 1;
       }
     }
+    const M = this.G.map; if (M.river) { if (!this.wetCells) { this.wetCells = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) * C - HALF, z = (j + 0.5) * C - HALF; if (distPath(M.river.pts, x, z) < M.river.w * 0.5 && !M.roads.some((r) => distPath(r.pts, x, z) < r.w * 0.5 + 0.8)) this.wetCells.push(i + j * N); } } for (const i of this.wetCells) B[i] = 1; }
+    for (const p of this.G.props?.solid || []) { const i = this.idx(p.x, p.z); if (i >= 0) B[i] = 1; }
     // Dijkstra with a bucket queue
     K.fill(1e9); const Q = []; const push = (i, c) => { K[i] = c; const q = Math.round(c * 2); (Q[q] ||= []).push(i); };
     const g = this.goal, r = Math.ceil((g.R + 2) / C); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const id = this.idx(g.x + i * C, g.z + j * C); if (id >= 0 && !B[id]) push(id, 0); }

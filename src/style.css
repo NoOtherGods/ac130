@@ -18,25 +18,28 @@ pre { margin: 0; font: inherit; }
 #tl { position: absolute; left: var(--l); top: var(--t); }
 #tele { color: var(--dim); font-size: 11px; }
 #tr { position: absolute; right: var(--r); top: var(--t); display: flex; gap: 8px; }
-#compassw { position: absolute; right: calc(50% + 62px); top: var(--t); width: 38px; height: 38px; fill: none; stroke: var(--line); stroke-width: 1.2; }
+#compassw { position: absolute; right: calc(50% + 104px); top: var(--t); width: 38px; height: 38px; fill: none; stroke: var(--line); stroke-width: 1.2; }
 #compassw text { font: 700 9px ui-monospace, monospace; text-anchor: middle; fill: var(--w); stroke: none; }
 #fpsv { position: absolute; left: var(--l); bottom: var(--b); font-size: 10px; color: var(--dim); font-weight: 500; }
-.btn { position: relative; min-width: 62px; height: 46px; border: 1px solid var(--line); border-radius: 7px; background: rgba(8, 12, 10, .34); text-shadow: inherit; overflow: hidden; }
+.btn { position: relative; min-width: 54px; height: 38px; border: 1px solid rgba(235, 245, 238, .3); border-radius: 7px; background: rgba(8, 12, 10, .18); text-shadow: inherit; }
+.btn::after { content: ''; position: absolute; inset: -4px; } /* the touch target stays bigger than the picture */
 .btn small { display: block; font-size: 9px; color: var(--dim); line-height: 1.2; }
 .btn:active { background: rgba(235, 245, 238, .28); }
-.btn.sm { height: 34px; min-width: 52px; padding: 0 10px; font-size: 11px; color: var(--dim); }
-#fire { position: absolute; right: var(--r); bottom: calc(var(--b) + 4px); width: 104px; height: 104px; border-radius: 50%; border: 2px solid var(--w); background: rgba(190, 52, 36, .38); font-size: 17px; letter-spacing: .08em; box-shadow: inset 0 0 0 5px rgba(0, 0, 0, .25); }
+.btn.sm { height: 30px; min-width: 46px; opacity: .7; padding: 0 10px; font-size: 11px; color: var(--dim); }
+#fire { position: absolute; right: var(--r); bottom: calc(var(--b) + 4px); width: 88px; height: 88px; border-radius: 50%; border: 1.5px solid rgba(235, 245, 238, .6); background: rgba(190, 52, 36, .22); font-size: 14px; letter-spacing: .08em; color: rgba(235, 245, 238, .8); }
 #fire.on { background: rgba(235, 84, 56, .75); transform: scale(.95); }
-#guns { position: absolute; right: calc(var(--r) + 118px); bottom: calc(var(--b) + 4px); display: flex; flex-direction: column; gap: 7px; }
-.gun { width: 92px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 3px; opacity: .72; }
+#fire::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+#guns { position: absolute; right: calc(var(--r) + 104px); bottom: calc(var(--b) + 4px); display: flex; flex-direction: column; gap: 8px; }
+.gun { width: 78px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 2px; font-size: 11px; opacity: .6; }
 .gun span { color: var(--dim); font-size: 11px; }
-.gun i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--w); transform-origin: left; }
-.gun.sel { opacity: 1; border-color: var(--w); background: rgba(235, 245, 238, .22); box-shadow: 0 0 0 1px var(--w); }
+.gun i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0 0 6px 6px; background: var(--w); transform-origin: left; }
+.gun.sel { opacity: .95; border-color: var(--w); background: rgba(235, 245, 238, .12); }
 .gun.rel i { background: var(--amber); }
 .gun.rel span { color: var(--amber); }
-#view, #zoom { position: absolute; bottom: calc(var(--b) + 118px); width: 50px; min-width: 50px; }
+#view, #zoom { position: absolute; bottom: calc(var(--b) + 108px); width: 44px; min-width: 44px; font-size: 11px; opacity: .8; }
+#strike { position: absolute; right: calc(var(--r) + 194px); bottom: calc(var(--b) + 4px); width: 76px; border-color: var(--amber); color: var(--amber); }
 #zoom { right: var(--r); }
-#view { right: calc(var(--r) + 56px); }
+#view { right: calc(var(--r) + 52px); }
 #top { position: absolute; left: 50%; top: var(--t); transform: translateX(-50%); text-align: center; }
 #top b { display: block; font-size: 24px; line-height: 1; letter-spacing: .04em; }
 #top span { font-size: 10px; color: var(--dim); }
@@ -61,7 +64,7 @@ pre { margin: 0; font: inherit; }
 .bx.on { display: block; }
 .bx.near, .mk.nr { color: #ff7a63; }
 .bx.hid { opacity: .4; }
-.bx span { position: absolute; left: 0; bottom: 100%; font-size: 10px; line-height: 1.3; }
+.bx span { white-space: nowrap; position: absolute; left: 0; bottom: 100%; font-size: 10px; line-height: 1.3; }
 .mk.en { color: #ffb54a; }
 #menu, #sheet { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 16px max(var(--l), var(--r)); background: radial-gradient(ellipse at center, rgba(6, 9, 8, .42), rgba(6, 9, 8, .84)); transition: opacity .35s; }
 #sheet { opacity: 0; pointer-events: none; }
@@ -90,3 +93,11 @@ h2 { margin: 0; font-size: 26px; letter-spacing: .04em; }
 #rotate { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b0d0c; font-size: 16px; z-index: 9; }
 #rotate svg { width: 84px; fill: none; stroke: var(--w); stroke-width: 2; stroke-linecap: round; }
 @media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
+.ld { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 1.5px solid #ffc46b; border-radius: 50%; opacity: 0; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+.ld.on { opacity: 1; }
+.ld::after { content: ''; position: absolute; left: 4px; top: 4px; width: 3px; height: 3px; border-radius: 50%; background: #ffc46b; }
+.map { min-width: 128px; min-height: 44px; padding: 5px 12px; border: 1px solid rgba(235, 245, 238, .3); border-radius: 8px; font-size: 12px; background: rgba(8, 12, 10, .35); }
+.map small { display: block; font: 500 11px/1.3 -apple-system, "Helvetica Neue", sans-serif; color: var(--dim); }
+.map.sel { border-color: var(--w); background: rgba(235, 245, 238, .16); }
+#menu p { max-width: 640px; }
+@media (max-height: 370px) { #menu { gap: 9px; } h1 { font-size: 34px; } }

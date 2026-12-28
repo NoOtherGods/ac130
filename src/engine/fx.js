@@ -106,16 +106,19 @@ export class FX {
       this.emit(x, y + 0.6, z, Math.cos(a) * s, rand(5, 28) * (0.4 + K * 0.6), Math.sin(a) * s, { life: rand(0.4, 1.3), size: 0.12, grow: 0.03, r: 6, g: 2.9, b: 0.9, add: 1, drag: 0.8, up: -13, stretch: 0.045, heat: 1.6, glow: 1 }); }
   }
 
+  splash(x, z, id) {
+    const K = id === 'g105' ? 1.5 : id === 'g25' ? 0.3 : 0.8, y = -0.7; this.ring(x, y + 0.05, z, 0.5, 13 * K, 1.1, 0.7, 0.3, 0.5); for (let i = 0; i < this.n(26 * K + 2); i++) { const a = rand(6.28), s = rand(1, 7) * K; this.emit(x + rsym(K), y, z + rsym(K), Math.cos(a) * s, rand(8, 26) * (0.4 + K * 0.6), Math.sin(a) * s, { life: rand(0.9, 1.9), size: 0.8 * K, grow: 2.4 * K, r: 0.62, g: 0.68, b: 0.7, a: 0.6, drag: 0.5, up: -18, heat: 0.12 }); }
+  }
   dust(x, y, z, size, n, a = 0.5) { for (let i = 0; i < this.n(n); i++) this.emit(x + rsym(size * 0.6), y + rand(0, size * 0.5), z + rsym(size * 0.6), rsym(size * 0.8), rand(0.3, 1.6), rsym(size * 0.8), { life: rand(1.5, 4), size: size * 0.35, grow: size * rand(0.9, 1.5), r: 0.44, g: 0.385, b: 0.31, a, drag: 1.5, up: 0.12, heat: 0.27 }); }
 
-  fire(x, y, z, size, life, follow = null) { const e = { x, y, z, size, life, max: life, t: 0, follow }; if (this.emitters.length > 14) this.emitters.shift(); this.emitters.push(e); return e; }
+  fire(x, y, z, size, life, follow = null) { const e = { x, y, z, size, life, max: life, t: 0, follow }; if (this.emitters.length > 20) this.emitters.shift(); this.emitters.push(e); return e; }
 
   update(dt) {
     for (let i = this.emitters.length - 1; i >= 0; i--) {
       const e = this.emitters[i]; e.life -= dt; if (e.life <= 0 || e.dead) { this.emitters.splice(i, 1); continue; } if (e.follow) { const t = e.follow(); if (t) { e.x = t.x; e.y = t.y; e.z = t.z; } }
       const k = Math.min(1, e.life / 6 + 0.15); e.t -= dt * this.mul; e.f = (e.f || 0) - dt;
       if (e.f <= 0) { e.f = 0.08; this.emit(e.x + rsym(e.size * 0.6), e.y + 0.3, e.z + rsym(e.size * 0.6), rsym(0.5), rand(2, 4), rsym(0.5), { life: 0.55, size: e.size * 0.6 * k, grow: e.size * 0.25, r: 3.2, g: 1.35, b: 0.35, a: 0.8 * k, add: 1, heat: 1.5, drag: 0.5 }); }
-      if (e.t <= 0) { e.t = 0.3; this.emit(e.x, e.y + e.size * 0.7, e.z, rsym(0.5), rand(3, 5), rsym(0.5), { life: rand(5, 8), size: e.size * 0.7, grow: e.size * 3.6, r: 0.085, g: 0.08, b: 0.075, a: 0.62 * k, drag: 0.25, up: 0.2, heat: 0.5, wind: 1.5 }); }
+      if (e.t <= 0) { e.t = 0.3 + this.emitters.length * 0.02; this.emit(e.x, e.y + e.size * 0.7, e.z, rsym(0.5), rand(3, 5), rsym(0.5), { life: rand(6, 10), size: e.size * 0.7, grow: e.size * 4.4, r: 0.085, g: 0.08, b: 0.075, a: 0.62 * k, drag: 0.25, up: 0.2, heat: 0.5, wind: 1.5 }); }
     }
     const A = this.a, pos = A.iPos.array, col = A.iCol.array, mis = A.iMisc.array, vel = A.iVel.array; let n = 0;
     for (let k = 0; k < MAX; k++) {

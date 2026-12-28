@@ -7,9 +7,11 @@ import { fbm, vnoise, smooth, clamp, hash2 } from '../engine/util.js';
 const S = CFG.mapSize, N = 192, V = N + 1, CELL = S / N, HALF = S / 2;
 const D = 480, DPX = D / S; // damage map
 
+export const WATER = -0.75; let noiseShared;
+
 export class Terrain {
   constructor(scene, physics, layout) {
-    this.physics = physics; this.layout = layout;
+    this.physics = physics; this.layout = layout; this.scene = scene;
     this.H = new Float32Array(V * V); this.base = new Float32Array(V * V);
     for (let z = 0; z < V; z++) for (let x = 0; x < V; x++) this.H[z * V + x] = this.relief(x * CELL - HALF, z * CELL - HALF);
     this.base.set(this.H);
@@ -19,7 +21,7 @@ export class Terrain {
     this.dmgTex.unpackAlignment = 1; this.dmgTex.needsUpdate = true;
     this.hot = 0; this.coolT = 0;
 
-    const noise = this.noiseTex();
+    const noise = (noiseShared ||= this.noiseTex());
     const near = this.paint(2048, S), far = this.paint(2048, 1400);
     this.mesh = new THREE.Mesh(this.grid(), this.material(near, noise, S, true));
     this.mesh.receiveShadow = true; scene.add(this.mesh);
@@ -32,6 +34,7 @@ export class Terrain {
     }
     fg.computeVertexNormals();
     this.far = new THREE.Mesh(fg, this.material(far, noise, 1400, false)); this.far.receiveShadow = false; scene.add(this.far);
+    if (layout.river) this.water();
     this.syncPhysics();
   }
 
@@ -42,7 +45,22 @@ export class Terrain {
       const d = Math.hypot(x - f.x, z - f.z); h *= smooth(f.r, f.r + 9, d);
     }
     for (const road of this.layout.roads || []) h *= 0.25 + 0.75 * smooth(road.w * 0.5, road.w * 0.5 + 6, distPath(road.pts, x, z));
+    const w = this.layout.river; if (w) { // bed, with earth causeways where roads cross
+      const d = distPath(w.pts, x, z), bank = 1 - smooth(w.w * 0.5 - 2.5, w.w * 0.5 + 3, d); if (bank > 0) { let road = 0; for (const r of this.layout.roads) road = Math.max(road, 1 - smooth(r.w * 0.5 + 0.6, r.w * 0.5 + 3.4, distPath(r.pts, x, z))); h = h * (1 - bank) - 2.2 * bank * (1 - road); }
+    }
     return h * edge;
+  }
+
+  water() {
+    const { pts, w } = this.layout.river, P = [], I = [], N3 = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), hw = w * 0.5 + 3; for (const s of [-1, 1]) { P.push(p[0] - dz / l * hw * s, WATER, p[1] + dx / l * hw * s); N3.push(0, 1, 0); } if (i) { const k = i * 2; I.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); g.setIndex(I);
+    const m = lambert({ color: 0x1d2c2c, side: THREE.DoubleSide }, { heat: 0.1, extra: { key: 'water', uniforms: { tNoise: { value: noiseShared } }, vertexPars: 'varying vec3 vW;\n', vertex: 'vW = position;', fragmentPars: 'varying vec3 vW; uniform sampler2D tNoise;\n',
+      fragment: 'float rip = texture2D(tNoise, vW.xz * 0.05 + vec2(uTime * 0.02, uTime * 0.006)).g * texture2D(tNoise, vW.xz * 0.034 - vec2(uTime * 0.011, 0.0)).g; diffuseColor.rgb *= 0.55 + rip * 2.4; diffuseColor.rgb += smoothstep(0.42, 0.62, rip) * vec3(0.10, 0.12, 0.12); heat += rip * 0.09;' } });
+    this.wmesh = new THREE.Mesh(g, m); this.wmesh.receiveShadow = true; this.scene.add(this.wmesh);
+  }
+  wet(x, z) { return !!this.layout.river && this.height(x, z) < WATER; }
+  dispose() {
+    for (const m of [this.mesh, this.far, this.wmesh]) if (m) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } this.dmgTex.dispose(); if (this.collider) this.physics.world.removeCollider(this.collider, false);
   }
 
   grid() {
@@ -95,7 +113,7 @@ export class Terrain {
   // One set of vector commands in world metres, rasterised at two scales so roads line up across the seam.
   paint(px, size) {
     const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
-    const rgb = (r, gg, b, a = 1) => `rgba(${r},${gg},${b},${a})`;
+    const T = this.layout.tone || [1, 1, 1], rgb = (r, gg, b, a = 1) => `rgba(${Math.min(255, r * T[0]) | 0},${Math.min(255, gg * T[1]) | 0},${Math.min(255, b * T[2]) | 0},${a})`;
     g.fillStyle = rgb(136, 120, 94); g.fillRect(0, 0, px, px);
     const k = px / size; g.setTransform(k, 0, 0, k, px / 2, px / 2);
     let seed = 1; const R = () => hash2(seed++, 77);
@@ -109,11 +127,13 @@ export class Terrain {
       for (let x = -f.w / 2; x < f.w / 2; x += 1.6) { g.fillStyle = rgb(58, 56, 36, 0.35); g.fillRect(x, -f.d / 2, 0.6, f.d); } g.restore();
     }
     g.lineCap = g.lineJoin = 'round';
+    if (this.layout.river) { const w = this.layout.river; for (const [lw, c] of [[w.w + 12, rgb(92, 98, 62, 0.5)], [w.w + 5, rgb(84, 76, 58, 0.8)], [w.w - 1, 'rgb(38,50,49)']]) { g.lineWidth = lw; g.strokeStyle = c; g.beginPath(); w.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
     for (const r of this.layout.roads || []) {
       const line = (w, s) => { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); };
       line(r.w + 4, rgb(150, 134, 108, 0.35)); line(r.w + 1.6, rgb(158, 142, 116, 0.55)); line(r.w, r.paved ? rgb(92, 88, 82) : rgb(164, 148, 122, 0.9));
       if (!r.paved) for (const o of [-1.1, 1.1]) { g.save(); g.translate(o * 0.5, o); line(0.55, rgb(116, 102, 80, 0.7)); g.restore(); }
     }
+    for (const a of this.layout.aprons || []) { g.save(); g.translate(a.x, a.z); g.rotate(a.a || 0); g.fillStyle = rgb(118, 114, 106, 0.9); g.fillRect(-a.w / 2, -a.d / 2, a.w, a.d); g.strokeStyle = rgb(84, 80, 74, 0.5); g.lineWidth = 0.25; for (let x = -a.w / 2; x <= a.w / 2; x += 6) { g.beginPath(); g.moveTo(x, -a.d / 2); g.lineTo(x, a.d / 2); g.stroke(); } g.restore(); } // concrete
     for (const f of this.layout.flats || []) { // trodden earth around buildings
       const gr = g.createRadialGradient(f.x, f.z, f.r * 0.4, f.x, f.z, f.r * 1.35); gr.addColorStop(0, rgb(156, 140, 114, 0.75)); gr.addColorStop(1, rgb(156, 140, 114, 0)); g.fillStyle = gr; g.fillRect(f.x - f.r * 2, f.z - f.r * 2, f.r * 4, f.r * 4);
     }

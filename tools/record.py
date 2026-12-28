@@ -1,5 +1,5 @@
 """Performs the radio script with Chatterbox Turbo (MIT). Each crew member's timbre comes from a short
-synthetic Kokoro (Apache 2.0) sample, so no real person's voice is copied. Several takes per line are
+synthetic blend of Kokoro (Apache 2.0) voices, so no real person's voice is copied. Several takes per line are
 checked with speech recognition and the best is kept.
 usage: python tools/record.py MODELS_DIR TAKES_DIR WORKER WORKERS     (then tools/voices.py packs the winners)
 MODELS_DIR holds cb/ (chatterbox-turbo-ONNX) and k/ (Kokoro-82M-v1.0-ONNX)."""
@@ -35,10 +35,12 @@ if __name__ == '__main__':
     for k, i, who, text in jobs[W::NW]:
         f = OUT / f'{k}_{i}.wav'
         if f.exists(): continue
-        best = None
-        for take in range(5):
-            w = say(who, text, zlib.crc32(f'{k}{i}{take}'.encode()), 0.9 if who == 'GND' else 0.75); w, _ = librosa.effects.trim(w, top_db=38); d = len(w) / SR; exp = 0.35 + len(text) * 0.058
-            heard = ' '.join(s.text for s in asr.transcribe(librosa.resample(w, orig_sr=SR, target_sr=16000), language='en', beam_size=1)[0]); r = difflib.SequenceMatcher(None, norm(text), norm(heard)).ratio(); score = r - 0.25 * max(0, abs(d / exp - 1) - 0.3)
+        best = None; good = 0
+        for take in range(6):
+            w = say(who, text, zlib.crc32(f'v3{k}{i}{take}'.encode()), 1.0 if who == 'GND' else 0.9); w, _ = librosa.effects.trim(w, top_db=38); d = len(w) / SR; exp = 0.35 + len(text) * 0.055
+            heard = ' '.join(s.text for s in asr.transcribe(librosa.resample(w, orig_sr=SR, target_sr=16000), language='en', beam_size=1)[0]); r = difflib.SequenceMatcher(None, norm(text), norm(heard)).ratio()
+            f0 = librosa.yin(w, fmin=65, fmax=420, sr=SR); e = librosa.feature.rms(y=w)[0]; n = min(len(f0), len(e)); v = f0[:n][e[:n] > 0.25 * e.max()]; live = float(np.std(12 * np.log2(v / np.median(v)))) if len(v) > 4 else 0  # semitones of pitch movement; flat reads sound fake
+            score = r - 0.25 * max(0, abs(d / exp - 1) - 0.35) + 0.06 * min(live, 4.5); good += r > 0.9
             if best is None or score > best[0]: best = (score, w, heard, d)
-            if take >= 1 and best[0] > 0.93: break
+            if good >= 3: break
         sf.write(f, best[1], SR); print(f'{best[0]:.2f} {best[3]:.1f}s {k}_{i} {who} | {text} | {best[2].strip()}', flush=True)

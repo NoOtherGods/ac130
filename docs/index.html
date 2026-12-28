@@ -13,8 +13,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
-  <script type="module" crossorigin src="./assets/index-ByMjDKmQ.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-COfdCMC1.css">
+  <script type="module" crossorigin src="./assets/index-wHa4M7kE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BoLP1h9Z.css">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -31,15 +31,17 @@
   <svg id="compassw" viewBox="-20 -20 40 40"><g id="compass"><circle r="15"/><path d="M0-15V-8M0 15V11M15 0H11M-15 0H-11"/><text y="-2" dy="0">N</text></g></svg>
   <pre id="fpsv"></pre>
   <div id="guns"></div>
+  <button class="btn" id="strike" hidden><small>AIR STRIKE</small><b></b></button>
   <button class="btn" id="view"><small>VIEW</small><b id="vname">TV</b></button>
   <button class="btn" id="zoom"><small>ZOOM</small><b id="zname">1x</b></button>
   <button id="fire">FIRE</button>
 </div>
 <div id="menu">
   <h1>NIGHTJAR</h1>
-  <p>Copper Two is trapped in the house. Keep the enemy off them until extraction.</p>
+  <div class="row" id="maps"></div>
+  <p id="blurb"></p>
   <div class="row"><button id="start" class="big" disabled>LOADING</button><button id="endless" class="big" disabled>ENDLESS LOCKED</button></div>
-  <p class="how">Left thumb drags to aim. Right thumb fires. Shells take time to land, so lead anything that moves.</p>
+  <p class="how">Left thumb aims, right thumb fires. Lead anything that moves.</p>
   <button id="install">ADD TO HOME SCREEN</button>
   <p id="err"></p>
   <small id="ver"></small><small id="best"></small><small id="credit">Voices: Chatterbox, Kokoro</small>

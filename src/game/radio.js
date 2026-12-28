@@ -4,7 +4,7 @@ import VOICES from './voices.bin?url'; // hashed file name, so clips and offsets
 import { pick } from '../engine/util.js';
 
 // Seconds before a category may repeat, and how urgent it is (higher interrupts the queue).
-const RULE = { kill: [9, 1], multi: [7, 2], vehicle: [4, 3], miss: [12, 1], building: [16, 1], danger: [13, 5], close: [9, 6], friendly_kill: [3, 9], friendly_down: [7, 6], near_house: [18, 5], rocket: [14, 4], occluded: [24, 1], thanks: [30, 1], dismount: [14, 3], gun105: [22, 1], house_60: [999, 5], house_30: [999, 6], clear: [20, 3] };
+const RULE = { kill: [9, 1], multi: [7, 2], vehicle: [4, 3], miss: [12, 1], building: [16, 1], danger: [13, 5], close: [9, 6], friendly_kill: [3, 9], friendly_down: [7, 6], near_house: [18, 5], rocket: [14, 4], occluded: [24, 1], thanks: [30, 1], dismount: [14, 3], gun105: [22, 1], garrison: [20, 4], garrison_down: [12, 3], tank: [15, 4], final: [0, 7], landed: [0, 7], strike: [2, 5], storm: [60, 2], house_60: [999, 5], house_30: [999, 6], clear: [20, 3] };
 
 export class Radio {
   constructor(G) { this.G = G; this.q = []; this.last = {}; this.busy = 0; this.t = 0; this.bag = {}; this.el = document.getElementById('caption'); fetch(VOICES).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { this.bin = b; }).catch(() => {}); }
@@ -26,6 +26,7 @@ export class Radio {
     if (this.bin && clip) try { const buf = await a.ctx.decodeAudioData(this.bin.slice(clip[0], clip[0] + clip[1])); if (this.cur !== x) return; const s = this.src = a.ctx.createBufferSource(); s.buffer = buf; s.connect(a.voice); s.start(a.ctx.currentTime + 0.12); a.sfx.gain.setTargetAtTime(0.62, a.ctx.currentTime, 0.08); a.sfx.gain.setTargetAtTime(1, a.ctx.currentTime + dur, 0.25); } catch {}
   }
   attach(bus) {
+    bus.on('strike', () => this.say('strike')).on('view', () => { this.dusty = 0; });
     let misses = 0; const G = this.G, m = () => G.mission.live;
     bus.on('blast', (b) => {
       if (b.owner !== 'player' || !m()) return; if (b.friendly) this.say('friendly_kill'); else if (b.nearFriend) this.say('close');

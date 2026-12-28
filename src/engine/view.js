@@ -18,7 +18,8 @@ void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
   gl_FragColor = vec4(c, 1.0); }`;
 
 const finalFS = `precision highp float; varying vec2 vUv;
-uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uZoom;
+uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uMode, uTime, uGlitch, uFlash, uMuzzle, uBloom, uZoom, uRain, uDust; uniform vec2 uPan;
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec2 uv = vUv; float t = floor(uTime * 24.0);
@@ -30,6 +31,15 @@ void main(){
   vec3 b = uBloom > 0.5 ? texture2D(tBloom, uv).rgb : vec3(0.0);
   // our own muzzle flash, licking up from below the lens
   float mz = uMuzzle * exp(-dot((vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6), (vUv - vec2(0.5, -0.12)) * vec2(1.5, 2.6)) * 5.0); c += mz * vec3(1.5, 1.0, 0.55);
+  if (uDust > 0.0) { // blowing sand, thick and thin
+    vec2 p = vUv * vec2(3.2, 1.7) + uPan; float d = vn(p + vec2(uTime * 0.55, uTime * 0.12)) * 0.6 + vn(p * 2.7 + vec2(uTime * 1.5, uTime * 0.2)) * 0.4; d = smoothstep(0.18, 0.95, d) * uDust;
+    if (uMode < 0.5) c = mix(c, vec3(0.44, 0.33, 0.20), d * 0.62); else if (uMode < 1.5) c = mix(c, vec3(0.24), d * 0.24); else c = mix(c, vec3(0.16), d * 0.6);
+  }
+  if (uRain > 0.0) { // streaks falling away from the lens
+    vec2 q = (vUv - vec2(0.5, 0.62)) * vec2(2.1, 1.0); float r = length(q) + 1e-3, a = atan(q.y, q.x), s = 0.0;
+    for (int k = 0; k < 2; k++) { float n = k == 0 ? 90.0 : 150.0, id = floor(a * n), z = fract(h12(vec2(id, float(k) * 7.0)) + uTime * (k == 0 ? 2.6 : 1.9) + 0.35 / r); s += smoothstep(0.90, 1.0, z) * step(0.62, h12(vec2(id, floor(uTime * 5.0)))) * smoothstep(0.5, 0.1, abs(fract(a * n) - 0.5)) * smoothstep(0.06, 0.5, r); }
+    c += s * uRain * (uMode < 0.5 ? vec3(0.035, 0.045, 0.055) : uMode < 1.5 ? vec3(0.03) : vec3(0.02));
+  }
   vec2 cell = floor(uv * uRes);
   float g = h12(cell + mod(t, 61.0) * 17.0) + h12(floor(cell * 0.5) + mod(t, 53.0) * 11.0) - 1.0;
   float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 1.15;
@@ -87,7 +97,8 @@ export class View {
     this.mBright = m(brightFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uKnee: { value: 0.9 } });
     this.mBlur = m(blurFS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() } });
     this.mFinal = m(finalFS, { tSrc: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uMode: U.uMode,
-      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uZoom: { value: 0 } });
+      uTime: U.uTime, uGlitch: { value: 0 }, uFlash: { value: 0 }, uMuzzle: { value: 0 }, uBloom: { value: 1 }, uZoom: { value: 0 }, uRain: { value: 0 }, uDust: { value: 0 }, uPan: { value: new THREE.Vector2() } });
+    this.env = {};
     this.setTier(0);
   }
 
@@ -118,13 +129,16 @@ export class View {
   setMode(m) {
     this.mode = m; U.uMode.value = m; this.glitch = 1;
     const nv = m === MODE.NIGHT, th = m === MODE.THERMAL;
-    // Night vision looks at the same scene with the sun turned down to moonlight.
-    this.sun.intensity = nv ? 0.55 : 2.7; this.hemi.intensity = nv ? 0.42 : 1.45;
-    this.sun.color.set(nv ? 0xffffff : 0xffdcb0);
-    const f = th ? 0x3a3a3a : nv ? 0x202020 : 0x8f8f88;
+    // Night vision looks at the same scene with the sun turned down to moonlight. Thermal keeps one light level whatever the weather.
+    const E = this.env, dark = E.night && !th; this.day = nv ? 0.55 : dark ? 0.62 : E.dust && !th ? 1.7 : 2.7; this.sun.intensity = this.day; this.hemi.intensity = nv ? 0.42 : dark ? 0.5 : E.dust && !th ? 1.7 : 1.45;
+    this.sun.color.set(nv ? 0xffffff : dark ? 0x9fbcf0 : 0xffdcb0); U.uNight.value = E.night && !th ? (nv ? 0.5 : 1) : 0; const fog = this.scene.fog; fog.near = E.dust && !th ? 190 : 330; fog.far = E.dust && !th ? 620 : 1000;
+    const f = th ? 0x3a3a3a : nv ? 0x202020 : dark ? 0x10151b : E.dust ? 0x9c835e : 0x8f8f88;
     this.scene.fog.color.set(f); this.scene.background.set(f);
     this.mBright.uniforms.uKnee.value = th ? 0.6 : nv ? 0.55 : 0.95;
   }
+
+  // env: { night, rain 0..1, dust 0..1 }
+  setEnv(env = {}) { this.env = env; const u = this.mFinal.uniforms; u.uRain.value = env.rain || 0; u.uDust.value = env.dust || 0; this.bolt = 6; this.boltT = 0; this.setMode(this.mode); }
 
   // Short-lived explosion light, reusing the dimmer of the two slots.
   light(x, y, z, intensity, life) {
@@ -135,6 +149,7 @@ export class View {
   update(dt) {
     this.glitch = Math.max(0, this.glitch - dt * 4.5);
     this.flash = Math.max(0, this.flash - dt * 7); this.muzzle = Math.max(0, this.muzzle - dt * 9);
+    if (this.env.night && this.env.rain) { if ((this.bolt -= dt) <= 0) { this.bolt = 9 + Math.random() * 16; this.boltT = 0.34; this.onBolt?.(); } if (this.boltT > 0) { this.boltT -= dt; const k = this.boltT > 0.24 || (this.boltT < 0.16 && this.boltT > 0.06) ? 1 : 0.15; if (this.mode !== MODE.THERMAL) this.sun.intensity = this.day + 3.2 * k * (this.boltT > 0 ? 1 : 0); if (this.boltT <= 0) this.sun.intensity = this.day; } }
     for (const l of this.lights) {
       if (l.userData.life > 0) { l.userData.life -= dt; const t = Math.max(0, l.userData.life / l.userData.max); l.intensity = l.userData.peak * t * t; } else l.intensity = 0;
     }
@@ -166,7 +181,7 @@ export class View {
       }
     }
     f.tSrc.value = this.rt.texture; f.tBloom.value = this.b1.texture; f.uBloom.value = this.q.bloom ? 1 : 0;
-    f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash; f.uMuzzle.value = this.muzzle;
+    f.uRes.value.set(this.w, this.h); f.uGlitch.value = this.glitch; f.uFlash.value = this.flash; f.uMuzzle.value = this.muzzle; f.uPan.value.set(this.sun.target.position.x * 0.012, this.sun.target.position.z * -0.012);
     this.pass(this.mFinal, null);
   }
 }

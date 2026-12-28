@@ -16,6 +16,7 @@ export const MATS = [null,
   { c: [112, 118, 120], t: 1.1, h: 0.46 },  // 7 sheet metal
   { c: [120, 104, 82], t: 1.0, h: 0.32 },   // 8 trim
   { c: [128, 122, 112], t: 1.9, h: 0.33 },  // 9 column
+  { c: [158, 156, 150], t: 0.95, h: 0.36 }, // 10 painted steel
 ];
 
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -37,7 +38,7 @@ export class Building {
     this.R = Math.hypot(this.hx, this.hz); this.tint = spec.tint || [1, 1, 1];
     this.orig = spec.grid; this.grid = spec.grid.slice(); this.soot = new Uint8Array(this.grid.length); this.dist = new Uint8Array(this.grid.length);
     this.count = 0; for (const v of this.grid) if (v) this.count++; this.total = this.count;
-    material ??= lambert({ vertexColors: true }, { attr: true });
+    material ??= lambert({ vertexColors: true }, { attr: true, glow: true });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), material); this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.yaw; G.scene.add(this.mesh);
     // Slabs may cantilever further than walls. Both limits start just above what the intact design needs.
@@ -55,7 +56,7 @@ export class Building {
       .setRotation({ x: 0, y: Math.sin(this.yaw / 2), z: 0, w: Math.cos(this.yaw / 2) }).setFriction(0.8).setCollisionGroups(GRP.world));
   }
 
-  reset() { this.grid.set(this.orig); this.soot.fill(0); this.count = this.total; this.addCollider(); this.build(); this.dirty = false; this.pending = 0; }
+  reset() { this.blown = false; this.fuse = 0; this.grid.set(this.orig); this.soot.fill(0); this.count = this.total; this.addCollider(); this.build(); this.dirty = false; this.pending = 0; }
 
   // Local metres are centred in x/z with y=0 at the ground.
   toWorld(lx, ly, lz) { return { x: this.x + lx * this.cos + lz * this.sin, y: this.y + ly, z: this.z - lx * this.sin + lz * this.cos }; }
@@ -90,7 +91,7 @@ export class Building {
 
   color(m, i, out) {
     const x = i % this.nx, y = ((i / this.nx) | 0) % this.ny, z = (i / this.sz) | 0, c = MATS[m].c, j = 0.88 + 0.2 * hash3(x, y, z) + 0.06 * hash3(x >> 2, y >> 2, z >> 2), s = 1 - this.soot[i] / 300;
-    const t = m === 1 || m === 3 || m === 8 ? this.tint : ONE, dirt = y < 2 ? 0.86 : 1;
+    const t = m === 1 || m === 3 || m === 8 || m === 10 ? this.tint : ONE, dirt = y < 2 ? 0.86 : 1;
     out[0] = c[0] * j * s * t[0] * dirt; out[1] = c[1] * j * s * t[1] * dirt; out[2] = c[2] * j * s * t[2] * dirt; return out;
   }
 
@@ -118,7 +119,7 @@ export class Building {
           const s1 = at(ax + o[0], ay + o[1], az + o[2]) ? 1 : 0, s2 = at(ax + o2[0], ay + o2[1], az + o2[2]) ? 1 : 0, s3 = at(ax + o[0] + o2[0], ay + o[1] + o2[1], az + o[2] + o2[2]) ? 1 : 0;
           let a = s1 && s2 ? 3 : s1 + s2 + s3; if (ay === 0 && d !== 2 && C[1] === 0) a = Math.max(a, 1.5); a = 1 - a * 0.17; ao[q] = a; const k = a * glow, w = v * 4;
           b.c[w] = Math.min(255, col[0] * k); b.c[w + 1] = Math.min(255, col[1] * k); b.c[w + 2] = Math.min(255, col[2] * k); b.c[w + 3] = 255;
-          b.n[w] = D[0] * 127; b.n[w + 1] = D[1] * 127; b.n[w + 2] = D[2] * 127; b.h[w] = 235 * (MATS[m].h * (0.85 + 0.15 * a) + (this.heat?.[i] || 0)) * (d === 2 ? 0.88 : 1);
+          b.n[w] = D[0] * 127; b.n[w + 1] = D[1] * 127; b.n[w + 2] = D[2] * 127; b.h[w] = 235 * (MATS[m].h * (0.85 + 0.15 * a) + (this.heat?.[i] || 0)) * (d === 2 ? 0.88 : 1); b.h[w + 1] = m === 6 ? 255 : 0;
         }
         f++;
       }
@@ -169,9 +170,13 @@ export class Building {
     this.G.bus.emit('collapse', { building: this, voxels: n, x: this.x, z: this.z }); return n;
   }
 
-  update(dt) { if (this.pending > 0 && (this.pending -= dt) <= 0) { this.pending = 0; this.collapse(); } }
+  dispose() { this.G.scene.remove(this.mesh); this.mesh.geometry.dispose(); if (this.collider) this.G.physics.world.removeCollider(this.collider, false); }
+  update(dt) {
+    if (this.spec.fuel && !this.blown && this.total - this.count > 12) { this.blown = true; this.fuse = rand(0.1, 0.35); } if (this.fuse > 0 && (this.fuse -= dt) <= 0) this.G.bus.emit('tank', this);
+    if (this.pending > 0 && (this.pending -= dt) <= 0) { this.pending = 0; this.collapse(); }
+  }
 }
-const ONE = [1, 1, 1], isSlab = (m) => m === 2 || m === 7;
+const ONE = [1, 1, 1], isSlab = (m) => m === 2 || m === 7 || m === 10;
 
 // Holds every breakable structure and answers "what did this hit?"
 export class Structures {
@@ -194,4 +199,5 @@ export class Structures {
     let built = 0; for (const b of this.list) { b.update(dt); if (b.dirty && built < 2) { b.build(); b.dirty = false; built++; } }
   }
   reset() { for (const b of this.list) b.reset(); }
+  dispose() { for (const b of this.list) b.dispose(); this.list.length = 0; }
 }

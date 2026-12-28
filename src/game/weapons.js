@@ -6,13 +6,14 @@ const p = new THREE.Vector3(), t = new THREE.Vector3();
 
 export class Weapons {
   constructor(G) {
-    this.G = G; this.ids = ['g25', 'g40', 'g105']; this.cur = 'g40'; this.shells = []; this.held = false; this.mods = { reload: 1, blast: 1 }; this.reset();
+    this.G = G; this.ids = ['g25', 'g40', 'g105']; this.cur = 'g40'; this.shells = []; this.held = false; this.reset();
   }
-  reset() { this.mods = { reload: 1, blast: 1 }; this.held = false; this.state = {}; for (const id of this.ids) this.state[id] = { ammo: CFG.guns[id].rounds, cool: 0, reload: 0 }; this.shells.length = 0; this.stats = { shots: 0 }; }
+  reset() { this.mods = { reload: 1, blast: 1, mags: 0, burn: 0, air: 0 }; this.strikes = 0; this.runs = []; this.burns = []; this.held = false; this.state = {}; for (const id of this.ids) this.state[id] = { ammo: this.rounds(id), cool: 0, reload: 0 }; this.shells.length = 0; this.stats = { shots: 0 }; }
   select(id) { if (this.cur === id) return; this.cur = id; this.fresh = false; this.G.plane.zoom = this.G.plane.gunZoom[id]; this.G.bus.emit('gun', id); }
   press() { this.held = true; this.fresh = true; }
   release() { this.held = false; }
   reloadTime(id) { return CFG.guns[id].reload * this.mods.reload; }
+  rounds(id) { const n = this.mods.mags; return id === 'g105' ? 1 + n : Math.round(CFG.guns[id].rounds * (1 + n * 0.5)); }
   tof(id = this.cur) { return this.G.plane.pos.distanceTo(this.G.plane.aim) / CFG.guns[id].speed; }
 
   fire(id) {
@@ -24,8 +25,18 @@ export class Weapons {
     this.stats.shots++; this.G.bus.emit('fire', { id, tof: L / g.speed, x: pl.aim.x, z: pl.aim.z });
   }
 
+  strike() { // six heavy bombs walked across the aim point, side-on to the gunner
+    if (!this.strikes || !this.G.mission.live) return; this.strikes--; const a = this.G.plane.aim, ang = this.G.plane.angle + Math.PI / 2 + rsym(0.2), c = Math.cos(ang), s = Math.sin(ang); this.runs.push({ t: 0, n: 0, x: a.x, z: a.z, c, s }); this.G.bus.emit('strike', { x: a.x, z: a.z });
+  }
+  support(dt) {
+    const G = this.G; for (let i = this.runs.length - 1; i >= 0; i--) { const r = this.runs[i]; r.t += dt; while (r.n < 6 && r.t > 4.2 + r.n * 0.16) { const o = (r.n - 2.5) * 11, x = r.x + r.c * o + rsym(1.5), z = r.z + r.s * o + rsym(1.5); r.n++; const y = Math.max(0, ...G.structures.list.map((b) => b.floorAt(x, 40, z))), g = G.terrain.height(x, z); G.combat.detonate(x, Math.max(y, g), z, 'g105', { kind: y > g + 0.5 ? 'building' : 'ground' }); } if (r.n >= 6) this.runs.splice(i, 1); }
+    for (let i = this.burns.length - 1; i >= 0; i--) { const b = this.burns[i]; b.t -= dt; if (b.t <= 0) { this.burns.splice(i, 1); continue; } if ((b.k -= dt) > 0) continue; b.k = 0.4; for (const s of [...G.soldiers.list]) if (Math.hypot(s.x - b.x, s.z - b.z) < b.r && Math.abs(s.y - b.y) < 3) { s.hp -= s.side ? 4 : 26; if (s.hp <= 0) G.soldiers.kill(s, rsym(1), 1, rsym(1)); } }
+  }
+  ignite(x, y, z) { const lv = this.mods.burn; if (!lv) return; if (this.burns.length > 9) this.burns.shift(); const r = 3.6 + lv; this.burns.push({ x, y, z, r, t: 4 + lv * 2, k: 0 }); for (let i = 0; i < 2; i++) this.G.fx.fire(x + rsym(r * 0.5), y, z + rsym(r * 0.5), 1.5, 4 + lv * 2); }
+
   update(dt) {
-    for (const id of this.ids) { const s = this.state[id]; s.cool -= dt; if (s.reload > 0 && (s.reload -= dt) <= 0) { s.reload = 0; s.ammo = CFG.guns[id].rounds; this.G.bus.emit('reloaded', id); } }
+    this.support(dt);
+    for (const id of this.ids) { const s = this.state[id]; s.cool -= dt; if (s.reload > 0 && (s.reload -= dt) <= 0) { s.reload = 0; s.ammo = this.rounds(id); this.G.bus.emit('reloaded', id); } }
     const g = CFG.guns[this.cur], s = this.state[this.cur];
     if (this.held && (g.auto || this.fresh)) { let n = 0; while (s.cool <= 0 && s.ammo > 0 && !s.reload && n++ < 2) { const late = Math.max(-dt, s.cool); this.fire(this.cur); s.cool += late; } if (this.fresh && s.reload && !n) this.G.bus.emit('dry', this.cur); this.fresh = false; }
     for (let i = this.shells.length - 1; i >= 0; i--) {

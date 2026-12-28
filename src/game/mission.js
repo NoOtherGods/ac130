@@ -5,55 +5,85 @@ import { rand, rsym, clamp, pick } from '../engine/util.js';
 // time (s) → what arrives. n men on foot from `from` sides, plus vehicles.
 const STORY = [
   { t: 6, foot: 6, from: 1, say: 'wave_foot' }, { t: 34, foot: 9, from: 2, say: 'wave_foot' }, { t: 62, foot: 6, from: 2, truck: 1, say: 'wave_truck' }, { t: 90, foot: 10, from: 2, tech: 1, say: 'wave_tech' },
-  { t: 116, foot: 18, from: 3, rocket: 2, say: 'wave_foot' }, { t: 140, foot: 12, from: 3, truck: 2, say: 'wave_truck' }, { t: 168, foot: 20, from: 4, tech: 2, rocket: 2, say: 'wave_tech' }, { t: 198, foot: 18, from: 5, truck: 2, rocket: 2, say: 'wave_truck' }, { t: 230, foot: 28, from: 7, truck: 1, tech: 2, rocket: 3, say: 'wave_big' },
+  { t: 116, foot: 16, from: 3, rocket: 2, garr: 3, say: 'wave_foot' }, { t: 140, foot: 12, from: 3, truck: 2, say: 'wave_truck' }, { t: 168, foot: 18, from: 4, tech: 2, rocket: 2, garr: 3, say: 'wave_tech' }, { t: 198, foot: 18, from: 5, truck: 2, rocket: 2, say: 'wave_truck' }, { t: 230, foot: 26, from: 7, truck: 1, tech: 2, rocket: 3, garr: 4, say: 'wave_big' },
 ];
+const FINAL = { foot: 24, from: 6, truck: 1, tech: 1, rocket: 2, garr: 4, say: null }; // everything they have left, while the helicopter is in
 const LENGTH = 270;
+const W = (k, v) => (G) => { G.weapons.mods[k] += v; };
 export const UPGRADES = {
   reload: { name: 'FASTER RELOAD', text: 'All guns reload 20% quicker', apply: (G) => { G.weapons.mods.reload *= 0.8; } },
   blast: { name: 'BIGGER BLAST', text: 'All shells hit 15% wider', apply: (G) => { G.weapons.mods.blast *= 1.15; } },
   house: { name: 'TOUGHER HOUSE', text: 'Sandbags: 30% less damage, full repair', apply: (G) => { G.mission.armor *= 0.7; G.house.tough += 0.35; G.mission.repair(1); } },
+  mags: { name: 'BIGGER MAGAZINES', text: 'Half again as many rounds, one more 105mm', apply: (G) => { W('mags', 1)(G); for (const id of G.weapons.ids) if (!G.weapons.state[id].reload) G.weapons.state[id].ammo = G.weapons.rounds(id); } },
+  men: { name: 'REINFORCEMENTS', text: 'Lost men are replaced, wounds patched', ok: (M) => M.men < 6, apply: (G) => G.mission.reinforce() },
+  strike: { name: 'AIR STRIKE', text: 'Six bombs on your crosshair, once', apply: (G) => { G.weapons.strikes++; } },
+  burn: { name: 'FIRE SHELLS', text: '40mm hits leave burning ground', max: 3, apply: W('burn', 1) },
+  air: { name: 'AIRBURST SHELLS', text: '40mm kills behind walls and cover', max: 1, apply: W('air', 1) },
 };
 
 export class Mission {
-  constructor(G) { this.G = G; this.live = false; this.state = 'idle'; G.bus.on('blast', (b) => this.onBlast(b)).on('fire', (f) => this.onFire(f)).on('death', (d) => this.onDeath(d)); }
+  constructor(G) { this.G = G; this.live = false; this.state = 'idle'; G.bus.on('blast', (b) => this.onBlast(b)).on('fire', (f) => this.onFire(f)).on('death', (d) => this.onDeath(d)).on('collapse', (c) => this.onCollapse(c)).on('landed', () => this.board()).on('tank', (b) => { const y = b.y + 2; if (this.live) G.radio.say('tank'); G.combat.detonate(b.x, y, b.z, 'g105', { kind: 'building' }, this.live ? 'player' : 'enemy'); for (let i = 0; i < 3; i++) G.fx.fire(b.x + rsym(b.hx), b.y + 0.5, b.z + rsym(b.hz), 3, rand(35, 60)); }); }
 
   start(mode) {
-    const G = this.G; this.mode = mode; this.t = 0; this.next = 0; this.wave = 0; this.queue = []; this.rockets = []; this.integrity = 100; this.armor = 1; this.speed = 1; this.stats = { kills: 0, vehicles: 0, ff: 0, waves: 0 }; this.said = {}; this.resting = 0; this.trickle = 14; this.endT = 0; this.levels = { reload: 0, blast: 0, house: 0 };
-    for (const k of ['soldiers', 'vehicles', 'structures', 'debris', 'terrain', 'props', 'fx', 'weapons', 'radio', 'plane']) G[k].reset(); G.house.tough = 1.35; G.nav.dirty = true; G.nav.wait = 0; this.nav0 = true;
-    this.squad = G.map.squad.map(([x, y, z], i) => { const p = G.house.toWorld(x, y + 0.05, z); return G.soldiers.spawn(SIDE.FRIEND, p.x, p.z, { y: p.y, yaw: Math.atan2(p.x - G.house.x, p.z - G.house.z), stance: i < 4 ? 1 : 0, blink: i * 0.21 }); });
-    this.live = true; this.state = 'play'; if (mode === 'story') { G.radio.say('start', { all: true, delay: 0.4 }); G.radio.say('brief', { delay: 9 }); } else { G.radio.say('endless', { all: true }); this.resting = 5; }
+    const G = this.G; this.mode = mode; this.t = 0; this.next = 0; this.wave = 0; this.queue = []; this.rockets = []; this.integrity = 100; this.armor = 1; this.speed = 1; this.stats = { kills: 0, vehicles: 0, ff: 0, waves: 0 }; this.said = {}; this.resting = 0; this.trickle = 14; this.endT = 0; this.levels = {}; this.phase = 'hold'; this.aboard = 0;
+    for (const k of ['soldiers', 'vehicles', 'structures', 'debris', 'terrain', 'props', 'fx', 'weapons', 'radio', 'plane', 'helo']) G[k].reset(); G.house.tough = 1.35; G.nav.dirty = true; G.nav.wait = 0; this.nav0 = true;
+    this.squad = G.map.squad.map((_, i) => this.post(i)); if (G.map.env?.view !== undefined && G.view.mode !== G.map.env.view) G.view.setMode(G.map.env.view);
+    this.live = true; this.state = 'play'; if (mode === 'story') { G.radio.say(G.map.start || 'start', { all: true, delay: 0.4 }); G.radio.say('brief', { delay: 11 }); } else { G.radio.say('endless', { all: true }); this.resting = 5; }
   }
+  post(i) { const G = this.G, [x, y, z] = G.map.squad[i], p = G.house.toWorld(x, y + 0.05, z); return G.soldiers.spawn(SIDE.FRIEND, p.x, p.z, { y: p.y, yaw: Math.atan2(p.x - G.house.x, p.z - G.house.z), stance: i < 4 ? 1 : 0, blink: i * 0.21, build: 1, post: i }); }
+  reinforce() { const have = this.G.soldiers.list.filter((s) => s.side === SIDE.FRIEND); for (const s of have) s.hp = 100; for (let i = 0; i < 6; i++) if (!have.some((s) => s.post === i)) this.post(i); this.G.radio.say('reinforce'); }
   get left() { return Math.max(0, LENGTH - this.t); }
-  get men() { return this.G.soldiers.count(SIDE.FRIEND); }
+  get men() { return this.G.soldiers.count(SIDE.FRIEND) + (this.aboard || 0); }
   get hostiles() { return this.G.soldiers.count(SIDE.ENEMY) + this.G.vehicles.alive() + (this.queue?.reduce((n, q) => n + q.n, 0) || 0); }
 
   launch(w) {
     const G = this.G, sides = [...G.map.foot].sort(() => Math.random() - 0.5); this.wave++; this.stats.waves = this.wave; for (let i = 0; i < w.from; i++) this.queue.push({ kind: 'foot', p: sides[i], n: Math.round(w.foot / w.from), t: i * 2.5, rocket: i < (w.rocket || 0) ? 1 : 0 });
     if ((w.rocket || 0) > w.from) this.queue[this.queue.length - 1].rocket++; const roads = [...G.map.drive].sort(() => Math.random() - 0.5); let r = 0; for (const k of ['truck', 'tech']) for (let i = 0; i < (w[k] || 0); i++) this.queue.push({ kind: k, p: roads[r++ % roads.length], n: 1, t: 1 + r * 3 });
-    G.radio.say(w.say); G.bus.emit('wave', this.wave);
+    if (w.garr) this.queue.push({ kind: 'garr', n: 1, men: w.garr, t: 7 });
+    if (w.say) G.radio.say(w.say); G.bus.emit('wave', this.wave);
   }
-  endlessWave() { const n = this.wave + 1; this.speed = Math.min(1.5, 1 + n * 0.035); return { foot: Math.min(64, 9 + n * 4), from: Math.min(8, 2 + (n >> 1)), truck: Math.min(3, n >> 1), tech: Math.min(3, ((n + 1) / 3) | 0), rocket: Math.min(6, n >> 1), say: n % 5 === 0 ? 'wave_big' : n % 3 === 2 ? 'wave_tech' : n % 2 === 0 ? 'wave_truck' : 'wave_foot' }; }
+  endlessWave() { const n = this.wave + 1; this.speed = Math.min(1.5, 1 + n * 0.035); return { foot: Math.min(64, 9 + n * 4), from: Math.min(8, 2 + (n >> 1)), truck: Math.min(3, n >> 1), tech: Math.min(3, ((n + 1) / 3) | 0), rocket: Math.min(6, n >> 1), garr: n > 2 ? Math.min(7, 1 + (n >> 1)) : 0, say: n % 5 === 0 ? 'wave_big' : n % 3 === 2 ? 'wave_tech' : n % 2 === 0 ? 'wave_truck' : 'wave_foot' }; }
 
   update(dt) {
     const G = this.G; this.moveRockets(dt); if (!this.live) { if (this.endT > 0 && (this.endT -= dt) <= 0) G.bus.emit('result', this.result); return; } this.t += dt;
-    if (this.mode === 'story') { while (this.next < STORY.length && this.t >= STORY[this.next].t) this.launch(STORY[this.next++]); if (this.t > LENGTH / 2) this.once('half'); if (this.left < 60) this.once('minute'); if (this.left <= 0) return this.finish(true, 'win'); }
+    if (this.mode === 'story') { while (this.next < STORY.length && this.t >= STORY[this.next].t) this.launch(STORY[this.next++]); if (this.t > LENGTH / 2) this.once('half'); if (this.left < 60) this.once('minute'); if (this.left <= 0) this.extraction(); }
     else if (this.resting > 0) { if ((this.resting -= dt) <= 0) this.launch(this.endlessWave()); }
     else if (this.hostiles === 0) { this.stats.cleared = this.wave; G.radio.say('clear'); this.resting = 1e9; this.repair(0.25); G.bus.emit('upgrade'); }
     // stragglers keep the gunner busy between waves
     if ((this.trickle -= dt) <= 0 && this.wave > 0 && !(this.resting > 0)) { this.trickle = rand(3.5, 7) * (this.mode === 'story' && this.t < 115 ? 1.8 : 1); if (this.mode === 'story' || this.hostiles > 5) this.queue.push({ kind: 'foot', p: pick(G.map.foot), n: (Math.random() * 2.6 | 0) + 1, t: 0 }); }
     for (let i = this.queue.length - 1; i >= 0; i--) {
-      const q = this.queue[i]; if ((q.t -= dt) > 0) continue; if (q.kind === 'foot') { q.t = rand(0.25, 0.8); const s = G.soldiers.spawn(SIDE.ENEMY, q.p[0] + rsym(8), q.p[1] + rsym(8), { rocket: q.rocket > 0, speed: this.speed }); if (!s) { q.t = 1; continue; } if (q.rocket) q.rocket--; } else if (!G.vehicles.spawn(q.kind, q.p)) { q.t = 2; continue; } if (--q.n <= 0) this.queue.splice(i, 1);
+      const q = this.queue[i]; if ((q.t -= dt) > 0) continue; if (q.kind === 'garr') { this.garrison(q.men); this.queue.splice(i, 1); continue; } if (q.kind === 'foot') { q.t = rand(0.25, 0.8); const s = G.soldiers.spawn(SIDE.ENEMY, q.p[0] + rsym(8), q.p[1] + rsym(8), { rocket: q.rocket > 0, speed: this.speed }); if (!s) { q.t = 1; continue; } if (q.rocket) q.rocket--; } else if (!G.vehicles.spawn(q.kind, q.p)) { q.t = 2; continue; } if (--q.n <= 0) this.queue.splice(i, 1);
     }
     let near = 0; for (const s of G.soldiers.list) if (s.side === 0 && s.dist < 7) near++; if (near > 1) G.radio.say('near_house'); if (this.integrity < 60) this.once('house_60'); if (this.integrity < 30) this.once('house_30');
     if (this.stats.ff >= 3) return this.finish(false, 'lose_ff'); if (this.integrity <= 0 || this.men === 0) return this.finish(false, 'lose_house');
   }
+  // Fighters slip into a building within range of the house.
+  garrison(n) {
+    const G = this.G, H = G.house, held = new Set(G.soldiers.list.map((s) => s.perch)), L = G.structures.list.filter((b) => b.spec.roof && b !== H && !held.has(b) && b.count > b.total * 0.72 && Math.hypot(b.x - H.x, b.z - H.z) < 74).sort((a, b) => Math.hypot(a.x, a.z) * rand(0.6, 1.4) - Math.hypot(b.x, b.z) * rand(0.6, 1.4));
+    for (const b of L) if (G.soldiers.garrison(b, n, Math.hypot(b.x - G.plane.aim.x, b.z - G.plane.aim.z) > 30)) { G.radio.say('garrison', { delay: 2.5 }); return b; } return null;
+  }
+  onCollapse(c) { if (c.voxels < 110) return; const G = this.G; let n = 0; for (const s of [...G.soldiers.list]) if (s.perch === c.building && Math.random() < 0.9) { G.soldiers.kill(s, rsym(2), 1, rsym(2)); n++; } if (n && this.live) G.radio.say('garrison_down', { delay: 1 }); }
+
+  // The clock runs out: the helicopter comes in under fire, the squad runs for it.
+  extraction() {
+    const G = this.G; if (this.phase === 'hold') { this.phase = 'inbound'; G.radio.say('final'); this.launch(FINAL); G.helo.call(); }
+    else if (this.phase === 'boarding' && G.soldiers.count(SIDE.FRIEND) === 0 && this.aboard) { this.phase = 'leaving'; G.helo.leave(); }
+    else if (this.phase === 'leaving' && G.helo.t > 4) this.finish(true, 'win');
+  }
+  board() {
+    if (!this.live) return; const G = this.G, H = G.house, [x, z] = G.map.lz, door = H.toWorld(0, 0, H.hz + 1.2), side = x >= 0 ? 8.6 : -7.6; this.phase = 'boarding'; G.radio.say('landed'); let i = 0;
+    for (const s of G.soldiers.list) if (s.side === SIDE.FRIEND) s.go = [{ wait: 0.6 + i++ * 1.3 }, { x: H.x, z: H.z, roof: true }, { door }, { x: side, z: 13.5 }, { x: side, z: 17 }, { x: x + (x < side ? 1.8 : -1.8), z: z - 1 }];
+  }
+  boarded() { this.aboard++; }
+  heloDown() { if (this.live) this.finish(false, 'lose_helo'); }
   once(k) { if (!this.said[k]) { this.said[k] = 1; this.G.radio.say(k); } }
   repair(f) { this.integrity = Math.min(100, this.integrity + (100 - this.integrity) * f + (f < 1 ? 10 : 0)); if (this.integrity > 60) this.said.house_60 = this.said.house_30 = 0; }
-  pickUpgrade(k) { UPGRADES[k].apply(this.G); this.levels[k]++; this.resting = 3.5; }
+  offers() { return Object.keys(UPGRADES).filter((k) => (UPGRADES[k].ok?.(this) ?? true) && (this.levels[k] || 0) < (UPGRADES[k].max || 9)).sort(() => Math.random() - 0.5).slice(0, 3); }
+  pickUpgrade(k) { UPGRADES[k].apply(this.G); this.levels[k] = (this.levels[k] || 0) + 1; this.resting = 3.5; }
 
   // Small-arms fire on the house. The weaker the walls, the more rounds find someone.
   incoming(src, power) {
-    if (!this.live) return; power *= this.mode === 'story' ? 0.4 + 0.36 * clamp((this.t - 60) / 90, 0, 1) : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
+    if (!this.live) return; if (this.G.helo.hot && Math.random() < 0.5) { this.G.helo.hit(0.5 * power); power *= 0.5; } power *= this.mode === 'story' ? 0.4 + 0.36 * clamp((this.t - 60) / 90, 0, 1) : 1 + this.wave * 0.09; this.integrity -= 0.21 * power * this.armor; if (Math.random() < 0.022 * power * (1.5 - this.integrity / 100) * this.armor) this.wound(26); const G = this.G; G.audio.world('gun', src, G, { gain: 0.22, rate: power > 2 ? 0.7 : 1.1 }); for (let i = 1; i < 4; i++) G.audio.world('gun', src, G, { gain: 0.18, rate: power > 2 ? 0.7 : 1.1, delay: i * 0.09 });
     if (Math.random() < 0.4) { const H = G.house, a = Math.atan2(src.x - H.x, src.z - H.z), r = 6; G.fx.emit(H.x + Math.sin(a) * r, rand(1, 6), H.z + Math.cos(a) * r, Math.sin(a) * 2, 1, Math.cos(a) * 2, { life: 0.9, size: 0.3, grow: 1.4, r: 0.5, g: 0.45, b: 0.37, a: 0.5, drag: 2, heat: 0.3 }); }
   }
   wound(d) { const f = this.G.soldiers.list.filter((s) => s.side === SIDE.FRIEND); if (!f.length) return; const s = pick(f); s.hp -= d; if (s.hp <= 0) this.G.soldiers.kill(s, rsym(1.5), 0.5, rsym(1.5), 'enemy'); }
@@ -66,7 +96,7 @@ export class Mission {
   friendGap(x, z) { const H = this.G.house; let m = Math.hypot(Math.max(0, Math.abs(H.lx(x, z)) - H.hx), Math.max(0, Math.abs(H.lz(x, z)) - H.hz)); for (const s of this.G.soldiers.list) if (s.side === SIDE.FRIEND) m = Math.min(m, Math.hypot(s.x - x, s.z - z)); return m; }
   onFire(f) { if (this.live && this.friendGap(f.x, f.z) < CFG.dangerClose[f.id] * this.G.weapons.mods.blast) this.G.bus.emit('danger', f); }
   onBlast(b) {
-    if (!this.live || b.owner !== 'player') return; this.stats.vehicles += b.vehicles; if (b.house) this.integrity -= Math.min(b.id === 'g105' ? 24 : b.id === 'g40' ? 7 : 1, b.house * 0.09); if (b.kills || b.vehicles) this.G.hud.hit(''); if (b.friendly) this.G.hud.hit('bad');
+    if (!this.live || b.owner !== 'player') return; this.stats.vehicles += b.vehicles; const h = this.G.helo; if (h.st !== 'off' && h.st !== 'down') { const d = Math.hypot(b.x - h.x, b.y - h.y - 2, b.z - h.z); if (d < b.blast * 0.6 + 2) { h.hit(b.id === 'g105' ? 70 : b.id === 'g40' ? 22 : 5); this.G.hud.hit('bad'); this.G.radio.say('danger'); } } if (b.house) this.integrity -= Math.min(b.id === 'g105' ? 24 : b.id === 'g40' ? 7 : 1, b.house * 0.09); if (b.kills || b.vehicles) this.G.hud.hit(''); if (b.friendly) this.G.hud.hit('bad');
   }
   onDeath(d) { if (!this.live) return; if (d.side === SIDE.ENEMY) { this.stats.kills++; } else if (d.side === SIDE.FRIEND) { if (d.cause === 'player') this.stats.ff++; else this.G.radio.say('friendly_down'); } }
   finish(win, key) {
